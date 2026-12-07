@@ -24,6 +24,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | 5.1 Successful response | JSON token response, `Cache-Control: no-store` |
 | 5.2 Error response | `writeTokenError`, authorize redirects per 4.1.2.1 |
 | 2.3 Client authentication | HTTP Basic + body params, constant-time secret compare |
+| RFC 7636 PKCE | `code_challenge` / `code_verifier` on auth code flow; required for public clients |
 
 ## Security
 

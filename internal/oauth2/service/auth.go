@@ -64,6 +64,18 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		recordSpanError(span, err)
 		return nil, err
 	}
+
+	pkce, err := oauth2.ParsePKCERequest(req.CodeChallenge, req.CodeChallengeMethod)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if oauth2.PKCERequired(client) && pkce == nil {
+		err := oauth2.NewError(oauth2.ErrInvalidRequest, "code_challenge is required for public clients")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
 	scope := req.Scope
 	if len(scope) == 0 {
 		scope = client.Scopes
@@ -94,6 +106,7 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		Scope:         scope,
 		ResourceOwner: owner,
 		ExpiresAt:     now.Add(s.Config.AuthorizationCodeTTL),
+		PKCE:          pkce,
 	}
 	if err := s.Codes.SaveCode(ctx, code, rec); err != nil {
 		recordSpanError(span, err)

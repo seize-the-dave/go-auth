@@ -60,11 +60,13 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req := oauth2.AuthorizeRequest{
-		ResponseType: oauth2.ResponseType(params.Get("response_type")),
-		ClientID:     params.Get("client_id"),
-		RedirectURI:  params.Get("redirect_uri"),
-		Scope:        oauth2.ParseScope(params.Get("scope")),
-		State:        params.Get("state"),
+		ResponseType:        oauth2.ResponseType(params.Get("response_type")),
+		ClientID:            params.Get("client_id"),
+		RedirectURI:         params.Get("redirect_uri"),
+		Scope:               oauth2.ParseScope(params.Get("scope")),
+		State:               params.Get("state"),
+		CodeChallenge:       params.Get("code_challenge"),
+		CodeChallengeMethod: params.Get("code_challenge_method"),
 	}
 
 	result, err := s.Authorize.Authorize(r.Context(), req)
@@ -101,6 +103,7 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		Scope:        oauth2.ParseScope(params.Get("scope")),
 		ClientID:     params.Get("client_id"),
 		ClientSecret: params.Get("client_secret"),
+		CodeVerifier: params.Get("code_verifier"),
 	}
 
 	resp, err := s.Token.Token(r.Context(), req, basicID, basicSecret)

@@ -70,6 +70,8 @@ type AuthorizationCode struct {
 	Scope        Scope
 	ResourceOwner string
 	ExpiresAt    time.Time
+	// PKCE (RFC 7636); nil when authorization request omitted code_challenge.
+	PKCE *PKCE
 }
 
 // AccessToken record stored server-side; plain token is returned once to the client.
@@ -102,11 +104,13 @@ type TokenResponse struct {
 
 // AuthorizeRequest holds validated authorization endpoint parameters.
 type AuthorizeRequest struct {
-	ResponseType ResponseType
-	ClientID     string
-	RedirectURI  string
-	Scope        Scope
-	State        string
+	ResponseType         ResponseType
+	ClientID             string
+	RedirectURI          string
+	Scope                Scope
+	State                string
+	CodeChallenge        string
+	CodeChallengeMethod  string
 }
 
 // AuthorizeResult is returned after successful resource owner authorization.
@@ -124,4 +128,5 @@ type TokenRequest struct {
 	Scope        Scope
 	ClientID     string
 	ClientSecret string
+	CodeVerifier string
 }

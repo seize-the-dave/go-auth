@@ -42,7 +42,9 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for layout and RFC section mapping.
 go test -cover ./...
 ```
 
-CI runs on pull requests and `main` via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (`go vet`, `go test -race`, `go build`).
+CI runs on pull requests and `main` via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (`go vet`, `go test -race`, `go build`). You can also run it manually under **Actions → CI → Run workflow**.
+
+**Private repo:** GitHub Actions needs to be enabled under **Settings → Actions → General**, and the account must have Actions minutes (or billing) configured, or workflows will not start.
 
 ## Toolchain mismatch (`go1.22.12` does not match `go1.23.12`)
 

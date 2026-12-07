@@ -146,13 +146,15 @@ func (s *TokenStore) DeleteRefreshToken(_ context.Context, plainToken string) er
 func (s *TokenStore) RevokeByAccessTokenHash(_ context.Context, accessHash []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	key := string(accessHash)
-	delete(s.access, key)
-	for k, v := range s.access {
-		if len(v.RefreshTokenHash) > 0 && string(v.RefreshTokenHash) == key {
-			delete(s.access, k)
-		}
+	return s.revokeAccessHashLocked(string(accessHash))
+}
+
+func (s *TokenStore) revokeAccessHashLocked(key string) error {
+	rec, ok := s.access[key]
+	if ok && len(rec.RefreshTokenHash) > 0 {
+		delete(s.refresh, string(rec.RefreshTokenHash))
 	}
+	delete(s.access, key)
 	return nil
 }
 
@@ -160,12 +162,49 @@ func (s *TokenStore) RevokeByAccessTokenHash(_ context.Context, accessHash []byt
 func (s *TokenStore) RevokeByRefreshTokenHash(_ context.Context, refreshHash []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	rh := string(refreshHash)
-	delete(s.refresh, rh)
-	for k, v := range s.access {
-		if string(v.RefreshTokenHash) == rh {
-			delete(s.access, k)
+	return s.revokeRefreshHashLocked(string(refreshHash))
+}
+
+func (s *TokenStore) revokeRefreshHashLocked(rh string) error {
+	if _, ok := s.refresh[rh]; ok {
+		delete(s.refresh, rh)
+		for k, v := range s.access {
+			if string(v.RefreshTokenHash) == rh {
+				delete(s.access, k)
+			}
 		}
+	}
+	return nil
+}
+
+// RevokeToken implements oauth2.TokenStore.
+func (s *TokenStore) RevokeToken(_ context.Context, plainToken string, hint oauth2.TokenTypeHint, clientID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := accessKey(plainToken)
+
+	tryAccess := func() {
+		rec, ok := s.access[key]
+		if !ok || rec.ClientID != clientID {
+			return
+		}
+		_ = s.revokeAccessHashLocked(key)
+	}
+	tryRefresh := func() {
+		rec, ok := s.refresh[key]
+		if !ok || rec.ClientID != clientID {
+			return
+		}
+		_ = s.revokeRefreshHashLocked(key)
+	}
+
+	switch hint {
+	case oauth2.TokenTypeHintRefreshToken:
+		tryRefresh()
+		tryAccess()
+	default:
+		tryAccess()
+		tryRefresh()
 	}
 	return nil
 }

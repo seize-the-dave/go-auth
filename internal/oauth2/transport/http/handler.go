@@ -34,6 +34,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /authorize", s.wrap(s.handleAuthorize))
 	mux.Handle("POST /authorize", s.wrap(s.handleAuthorize))
 	mux.Handle("POST /token", s.wrap(s.handleToken))
+	mux.Handle("POST /revoke", s.wrap(s.handleRevoke))
 
 	h := http.Handler(mux)
 	for i := len(s.Middleware) - 1; i >= 0; i-- {
@@ -117,6 +118,32 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
 	_ = writeJSON(w, tokenResponseJSON(resp))
+}
+
+func (s *Server) handleRevoke(w http.ResponseWriter, r *http.Request) {
+	if ct := r.Header.Get("Content-Type"); ct != "" && !strings.HasPrefix(ct, "application/x-www-form-urlencoded") {
+		writeTokenError(w, oauth2.NewError(oauth2.ErrInvalidRequest, "content-type must be application/x-www-form-urlencoded"), false)
+		return
+	}
+	params, err := parseFormRequest(r)
+	if err != nil {
+		writeTokenError(w, oauth2.AsOAuthError(err), false)
+		return
+	}
+
+	basicID, basicSecret, _ := service.ParseBasicAuth(r.Header.Get("Authorization"))
+	req := oauth2.RevokeRequest{
+		Token:         params.Get("token"),
+		TokenTypeHint: oauth2.TokenTypeHint(params.Get("token_type_hint")),
+		ClientID:      params.Get("client_id"),
+		ClientSecret:  params.Get("client_secret"),
+	}
+	if err := s.Token.Revoke(r.Context(), req, basicID, basicSecret); err != nil {
+		invalidClient := oauth2.AsOAuthError(err).Code == oauth2.ErrInvalidClient
+		writeTokenError(w, err, invalidClient)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
 }
 
 func parseFormRequest(r *http.Request) (url.Values, error) {

@@ -1,0 +1,192 @@
+// Package http provides RFC 6749 authorization and token HTTP endpoints.
+package http
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"go-auth/internal/oauth2"
+	"go-auth/internal/oauth2/service"
+	"go-auth/internal/telemetry"
+
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+)
+
+const maxBodyBytes = 1 << 20
+
+// Server wires OAuth HTTP handlers.
+type Server struct {
+	Authorize *service.AuthorizeService
+	Token     *service.TokenService
+	Logger    *slog.Logger
+	Inst      *telemetry.Instrumentation
+	Middleware []func(http.Handler) http.Handler
+}
+
+// Handler returns the root HTTP handler.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("GET /authorize", s.wrap(s.handleAuthorize))
+	mux.Handle("POST /authorize", s.wrap(s.handleAuthorize))
+	mux.Handle("POST /token", s.wrap(s.handleToken))
+
+	h := http.Handler(mux)
+	for i := len(s.Middleware) - 1; i >= 0; i-- {
+		h = s.Middleware[i](h)
+	}
+	return otelhttp.NewHandler(h, "oauth2")
+}
+
+func (s *Server) wrap(next http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		next(w, r)
+		if s.Inst != nil {
+			s.Inst.RecordRequestLatency(r.Context(), r.URL.Path, time.Since(start).Seconds())
+		}
+	})
+}
+
+func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
+	params, err := parseFormRequest(r)
+	if err != nil {
+		writeAuthorizeError(w, r, s.Authorize.Clients, nil, oauth2.AsOAuthError(err))
+		return
+	}
+	req := oauth2.AuthorizeRequest{
+		ResponseType: oauth2.ResponseType(params.Get("response_type")),
+		ClientID:     params.Get("client_id"),
+		RedirectURI:  params.Get("redirect_uri"),
+		Scope:        oauth2.ParseScope(params.Get("scope")),
+		State:        params.Get("state"),
+	}
+
+	result, err := s.Authorize.Authorize(r.Context(), req)
+	if err != nil {
+		writeAuthorizeError(w, r, s.Authorize.Clients, &req, oauth2.AsOAuthError(err))
+		return
+	}
+
+	redirect, err := buildAuthorizeRedirect(req.RedirectURI, result.Code, result.State, "", "")
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, redirect, http.StatusFound)
+}
+
+func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
+	if ct := r.Header.Get("Content-Type"); ct != "" && !strings.HasPrefix(ct, "application/x-www-form-urlencoded") {
+		writeTokenError(w, oauth2.NewError(oauth2.ErrInvalidRequest, "content-type must be application/x-www-form-urlencoded"), false)
+		return
+	}
+	params, err := parseFormRequest(r)
+	if err != nil {
+		writeTokenError(w, oauth2.AsOAuthError(err), false)
+		return
+	}
+
+	basicID, basicSecret, _ := service.ParseBasicAuth(r.Header.Get("Authorization"))
+	req := oauth2.TokenRequest{
+		GrantType:    oauth2.GrantType(params.Get("grant_type")),
+		Code:         params.Get("code"),
+		RedirectURI:  params.Get("redirect_uri"),
+		RefreshToken: params.Get("refresh_token"),
+		Scope:        oauth2.ParseScope(params.Get("scope")),
+		ClientID:     params.Get("client_id"),
+		ClientSecret: params.Get("client_secret"),
+	}
+
+	resp, err := s.Token.Token(r.Context(), req, basicID, basicSecret)
+	if err != nil {
+		invalidClient := oauth2.AsOAuthError(err).Code == oauth2.ErrInvalidClient
+		writeTokenError(w, err, invalidClient)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json;charset=UTF-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Pragma", "no-cache")
+	_ = writeJSON(w, tokenResponseJSON(resp))
+}
+
+func parseFormRequest(r *http.Request) (url.Values, error) {
+	if err := r.ParseForm(); err != nil {
+		return nil, fmt.Errorf("invalid form: %w", err)
+	}
+	for key, vals := range r.Form {
+		if len(vals) > 1 {
+			return nil, fmt.Errorf("duplicate parameter: %s", key)
+		}
+	}
+	return r.Form, nil
+}
+
+func writeAuthorizeError(w http.ResponseWriter, r *http.Request, clients oauth2.ClientStore, req *oauth2.AuthorizeRequest, oe *oauth2.Error) {
+	state := ""
+	redirectURI := ""
+	if req != nil {
+		state = req.State
+		redirectURI = req.RedirectURI
+	}
+	if req != nil && authorizeMayRedirect(r.Context(), clients, req, oe) {
+		loc, errBuild := buildAuthorizeRedirect(redirectURI, "", state, string(oe.Code), oe.Description)
+		if errBuild == nil {
+			http.Redirect(w, r, loc, http.StatusFound)
+			return
+		}
+	}
+	http.Error(w, oe.Error(), oe.HTTPStatus())
+}
+
+func authorizeMayRedirect(ctx context.Context, clients oauth2.ClientStore, req *oauth2.AuthorizeRequest, oe *oauth2.Error) bool {
+	if req.RedirectURI == "" || req.ClientID == "" {
+		return false
+	}
+	client, err := clients.GetClient(ctx, req.ClientID)
+	if err != nil || !client.AllowsRedirectURI(req.RedirectURI) {
+		return false
+	}
+	switch oe.Code {
+	case oauth2.ErrAccessDenied, oauth2.ErrInvalidScope, oauth2.ErrUnsupportedResponseType,
+		oauth2.ErrUnauthorizedClient, oauth2.ErrServerError, oauth2.ErrTemporarilyUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+func buildAuthorizeRedirect(base, code, state, errCode, errDesc string) (string, error) {
+	u, err := url.Parse(base)
+	if err != nil {
+		return "", err
+	}
+	q := u.Query()
+	if code != "" {
+		q.Set("code", code)
+	}
+	if errCode != "" {
+		q.Set("error", errCode)
+	}
+	if errDesc != "" {
+		q.Set("error_description", errDesc)
+	}
+	if state != "" {
+		q.Set("state", state)
+	}
+	u.RawQuery = q.Encode()
+	return u.String(), nil
+}
+
+// LogHTTPSWarning logs if the server is not TLS-terminated.
+func LogHTTPSWarning(ctx context.Context, logger *slog.Logger, tls bool) {
+	if !tls && logger != nil {
+		logger.WarnContext(ctx, "server running without TLS; use TLS in production")
+	}
+}

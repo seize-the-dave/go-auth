@@ -1,0 +1,19 @@
+package oauth2
+
+import "time"
+
+// ServerConfig holds authorization server timing and defaults.
+type ServerConfig struct {
+	AuthorizationCodeTTL time.Duration
+	AccessTokenTTL       time.Duration
+	RefreshTokenTTL      time.Duration
+}
+
+// DefaultConfig returns RFC-aligned default lifetimes.
+func DefaultConfig() ServerConfig {
+	return ServerConfig{
+		AuthorizationCodeTTL: 10 * time.Minute,
+		AccessTokenTTL:       time.Hour,
+		RefreshTokenTTL:      24 * time.Hour * 30,
+	}
+}

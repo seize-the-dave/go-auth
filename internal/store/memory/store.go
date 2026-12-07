@@ -1,0 +1,209 @@
+// Package memory provides in-memory OAuth 2.0 storage implementations for development and testing.
+package memory
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"go-auth/internal/oauth2"
+)
+
+// ClientStore holds registered clients in memory.
+type ClientStore struct {
+	mu      sync.RWMutex
+	clients map[string]*oauth2.Client
+}
+
+// NewClientStore returns an empty client store.
+func NewClientStore() *ClientStore {
+	return &ClientStore{clients: make(map[string]*oauth2.Client)}
+}
+
+// Register adds or replaces a client.
+func (s *ClientStore) Register(c *oauth2.Client) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.clients[c.ID] = c
+}
+
+// GetClient implements oauth2.ClientStore.
+func (s *ClientStore) GetClient(_ context.Context, clientID string) (*oauth2.Client, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	c, ok := s.clients[clientID]
+	if !ok {
+		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "unknown client")
+	}
+	cp := *c
+	cp.RedirectURIs = append([]string(nil), c.RedirectURIs...)
+	cp.GrantTypes = append([]oauth2.GrantType(nil), c.GrantTypes...)
+	cp.Scopes = append(oauth2.Scope(nil), c.Scopes...)
+	return &cp, nil
+}
+
+type codeEntry struct {
+	rec       *oauth2.AuthorizationCode
+	plainHash []byte
+}
+
+// CodeStore stores authorization codes.
+type CodeStore struct {
+	mu    sync.Mutex
+	codes map[string]codeEntry // keyed by hash of plain code
+}
+
+// NewCodeStore returns an empty code store.
+func NewCodeStore() *CodeStore {
+	return &CodeStore{codes: make(map[string]codeEntry)}
+}
+
+// SaveCode implements oauth2.CodeStore.
+func (s *CodeStore) SaveCode(_ context.Context, plainCode string, rec *oauth2.AuthorizationCode) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := string(oauth2.HashToken(plainCode))
+	s.codes[key] = codeEntry{rec: rec, plainHash: oauth2.HashToken(plainCode)}
+	return nil
+}
+
+// ConsumeCode implements oauth2.CodeStore.
+func (s *CodeStore) ConsumeCode(_ context.Context, plainCode string) (*oauth2.AuthorizationCode, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := string(oauth2.HashToken(plainCode))
+	ent, ok := s.codes[key]
+	if !ok {
+		return nil, oauth2.NewError(oauth2.ErrInvalidGrant, "invalid authorization code")
+	}
+	delete(s.codes, key)
+	if time.Now().After(ent.rec.ExpiresAt) {
+		return nil, oauth2.NewError(oauth2.ErrInvalidGrant, "authorization code expired")
+	}
+	return ent.rec, nil
+}
+
+// TokenStore stores access and refresh tokens and code issue records.
+type TokenStore struct {
+	mu sync.Mutex
+
+	access  map[string]*oauth2.AccessToken
+	refresh map[string]*oauth2.RefreshToken
+	issued  map[string]oauth2.CodeIssueRecord
+}
+
+// NewTokenStore returns an empty token store.
+func NewTokenStore() *TokenStore {
+	return &TokenStore{
+		access:  make(map[string]*oauth2.AccessToken),
+		refresh: make(map[string]*oauth2.RefreshToken),
+		issued:  make(map[string]oauth2.CodeIssueRecord),
+	}
+}
+
+func accessKey(plain string) string { return string(oauth2.HashToken(plain)) }
+
+// SaveAccessToken implements oauth2.TokenStore.
+func (s *TokenStore) SaveAccessToken(_ context.Context, plainToken string, rec *oauth2.AccessToken) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.access[accessKey(plainToken)] = rec
+	return nil
+}
+
+// SaveRefreshToken implements oauth2.TokenStore.
+func (s *TokenStore) SaveRefreshToken(_ context.Context, plainToken string, rec *oauth2.RefreshToken) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refresh[accessKey(plainToken)] = rec
+	return nil
+}
+
+// GetRefreshToken implements oauth2.TokenStore.
+func (s *TokenStore) GetRefreshToken(_ context.Context, plainToken string) (*oauth2.RefreshToken, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec, ok := s.refresh[accessKey(plainToken)]
+	if !ok {
+		return nil, oauth2.NewError(oauth2.ErrInvalidGrant, "invalid refresh token")
+	}
+	if time.Now().After(rec.ExpiresAt) {
+		delete(s.refresh, accessKey(plainToken))
+		return nil, oauth2.NewError(oauth2.ErrInvalidGrant, "refresh token expired")
+	}
+	return rec, nil
+}
+
+// DeleteRefreshToken implements oauth2.TokenStore.
+func (s *TokenStore) DeleteRefreshToken(_ context.Context, plainToken string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.refresh, accessKey(plainToken))
+	return nil
+}
+
+// RevokeByAccessTokenHash implements oauth2.TokenStore.
+func (s *TokenStore) RevokeByAccessTokenHash(_ context.Context, accessHash []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := string(accessHash)
+	delete(s.access, key)
+	for k, v := range s.access {
+		if len(v.RefreshTokenHash) > 0 && string(v.RefreshTokenHash) == key {
+			delete(s.access, k)
+		}
+	}
+	return nil
+}
+
+// RevokeByRefreshTokenHash implements oauth2.TokenStore.
+func (s *TokenStore) RevokeByRefreshTokenHash(_ context.Context, refreshHash []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rh := string(refreshHash)
+	delete(s.refresh, rh)
+	for k, v := range s.access {
+		if string(v.RefreshTokenHash) == rh {
+			delete(s.access, k)
+		}
+	}
+	return nil
+}
+
+// MarkCodeIssued implements oauth2.TokenStore.
+func (s *TokenStore) MarkCodeIssued(_ context.Context, codePlain string, rec oauth2.CodeIssueRecord) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.issued[string(oauth2.HashToken(codePlain))] = rec
+	return nil
+}
+
+// GetCodeIssue implements oauth2.TokenStore.
+func (s *TokenStore) GetCodeIssue(_ context.Context, codePlain string) (*oauth2.CodeIssueRecord, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec, ok := s.issued[string(oauth2.HashToken(codePlain))]
+	if !ok {
+		return nil, false, nil
+	}
+	cp := rec
+	return &cp, true, nil
+}
+
+// FixedAuthenticator grants access for a fixed resource owner (demo / tests).
+type FixedAuthenticator struct {
+	Owner string
+	Deny  bool
+}
+
+// Authenticate implements oauth2.ResourceOwnerAuthenticator.
+func (a FixedAuthenticator) Authenticate(_ context.Context, _ string, _ oauth2.Scope, _ string) (string, bool, error) {
+	if a.Deny {
+		return "", true, nil
+	}
+	owner := a.Owner
+	if owner == "" {
+		owner = "user@example.com"
+	}
+	return owner, false, nil
+}

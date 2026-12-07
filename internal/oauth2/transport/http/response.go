@@ -1,0 +1,52 @@
+package http
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"go-auth/internal/oauth2"
+)
+
+type tokenErrorResponse struct {
+	Error            string `json:"error"`
+	ErrorDescription string `json:"error_description,omitempty"`
+	ErrorURI         string `json:"error_uri,omitempty"`
+}
+
+type tokenSuccessResponse struct {
+	AccessToken  string `json:"access_token"`
+	TokenType    string `json:"token_type"`
+	ExpiresIn    int64  `json:"expires_in"`
+	RefreshToken string `json:"refresh_token,omitempty"`
+	Scope        string `json:"scope,omitempty"`
+}
+
+func tokenResponseJSON(tr *oauth2.TokenResponse) tokenSuccessResponse {
+	return tokenSuccessResponse{
+		AccessToken:  tr.AccessToken,
+		TokenType:    tr.TokenType,
+		ExpiresIn:    tr.ExpiresIn,
+		RefreshToken: tr.RefreshToken,
+		Scope:        tr.Scope,
+	}
+}
+
+func writeTokenError(w http.ResponseWriter, err error, wwwAuth bool) {
+	oe := oauth2.AsOAuthError(err)
+	w.Header().Set("Content-Type", "application/json;charset=UTF-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Pragma", "no-cache")
+	if wwwAuth && oe.Code == oauth2.ErrInvalidClient {
+		w.Header().Set("WWW-Authenticate", `Basic realm="oauth"`)
+	}
+	w.WriteHeader(oe.HTTPStatus())
+	_ = json.NewEncoder(w).Encode(tokenErrorResponse{
+		Error:            string(oe.Code),
+		ErrorDescription: oe.Description,
+		ErrorURI:         oe.URI,
+	})
+}
+
+func writeJSON(w http.ResponseWriter, v any) error {
+	return json.NewEncoder(w).Encode(v)
+}

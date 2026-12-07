@@ -1,2 +1,57 @@
 # go-auth
-Auth server written in Go
+
+RFC 6749 OAuth 2.0 authorization server in Go.
+
+## Features
+
+- Authorization code, client credentials, and refresh token grants
+- Pluggable storage behind small interfaces (in-memory demo included)
+- OpenTelemetry tracing and metrics
+- Table-driven tests and HTTP integration tests
+
+## Quick start
+
+```bash
+# From the repo root, mise reads .mise.toml (Go 1.23.12). Then:
+go run ./cmd/authserver -addr :8080
+```
+
+Demo client (logged at startup):
+
+- `client_id`: `demo-client`
+- `client_secret`: `demo-secret`
+- `redirect_uri`: `http://localhost:9000/callback`
+- Scopes: `openid profile`
+
+### Authorization code flow
+
+1. Browser: `GET /authorize?response_type=code&client_id=demo-client&redirect_uri=http://localhost:9000/callback&scope=openid&state=1`
+2. Exchange code: `POST /token` with `grant_type=authorization_code`, `code`, `redirect_uri`, and HTTP Basic auth.
+
+### Client credentials
+
+`POST /token` with `grant_type=client_credentials` and Basic auth.
+
+## Documentation
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for layout and RFC section mapping.
+
+## Tests
+
+```bash
+go test -cover ./...
+```
+
+## Toolchain mismatch (`go1.22.12` does not match `go1.23.12`)
+
+This happens when `GOROOT` points at one Go install but `go` on `PATH` is another (often after switching mise versions). Fix:
+
+```bash
+cd go-auth
+mise trust    # once, so .mise.toml is used
+unset GOROOT
+go clean -cache -testcache
+go build ./...
+```
+
+The project pins **Go 1.23.12** via [`.mise.toml`](.mise.toml) and `toolchain` in `go.mod`.

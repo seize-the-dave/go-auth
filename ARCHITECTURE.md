@@ -1,0 +1,38 @@
+# Architecture
+
+OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.org/rfc/rfc6749.html) (authorization server role only).
+
+## Layers
+
+| Layer | Path | Responsibility |
+|-------|------|----------------|
+| Transport | `internal/oauth2/transport/http` | `/authorize`, `/token`, form parsing, RFC error responses |
+| Use cases | `internal/oauth2/service` | Authorize and token grants |
+| Domain | `internal/oauth2` | Types, scopes, errors, interfaces |
+| Storage | `internal/store/memory` | In-memory clients, codes, tokens |
+| Observability | `internal/telemetry` | OpenTelemetry traces, metrics, log correlation |
+
+## RFC mapping
+
+| RFC 6749 section | Implementation |
+|------------------|----------------|
+| 3.1 Authorization endpoint | `GET/POST /authorize`, `AuthorizeService` |
+| 3.2 Token endpoint | `POST /token`, `TokenService` |
+| 4.1 Authorization code grant | `AuthorizeService` + `TokenService.authorizationCode` |
+| 4.4 Client credentials grant | `TokenService.clientCredentials` |
+| 6 Refreshing an access token | `TokenService.refreshToken` (rotation) |
+| 5.1 Successful response | JSON token response, `Cache-Control: no-store` |
+| 5.2 Error response | `writeTokenError`, authorize redirects per 4.1.2.1 |
+| 2.3 Client authentication | HTTP Basic + body params, constant-time secret compare |
+
+## Security
+
+- Opaque tokens from `crypto/rand` (≥128 bits), stored hashed (SHA-256).
+- Authorization codes are single-use with a 10-minute TTL.
+- Refresh tokens rotate on each use.
+- Authorization code replay revokes previously issued tokens for that code.
+- Redirect URIs require an exact match.
+
+## Extension points
+
+Replace `memory` stores with persistent implementations of `oauth2.ClientStore`, `oauth2.CodeStore`, and `oauth2.TokenStore`. Swap `memory.FixedAuthenticator` for a real login and consent UI.

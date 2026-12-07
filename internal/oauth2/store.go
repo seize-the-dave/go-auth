@@ -1,0 +1,44 @@
+package oauth2
+
+import "context"
+
+// ClientStore persists OAuth clients.
+type ClientStore interface {
+	GetClient(ctx context.Context, clientID string) (*Client, error)
+}
+
+// CodeStore stores authorization codes with single-use consumption.
+type CodeStore interface {
+	SaveCode(ctx context.Context, plainCode string, rec *AuthorizationCode) error
+	ConsumeCode(ctx context.Context, plainCode string) (*AuthorizationCode, error)
+}
+
+// CodeIssueRecord links an authorization code to issued tokens for reuse detection.
+type CodeIssueRecord struct {
+	AccessTokenHash  []byte
+	RefreshTokenHash []byte
+}
+
+// TokenStore persists access and refresh tokens.
+type TokenStore interface {
+	SaveAccessToken(ctx context.Context, plainToken string, rec *AccessToken) error
+	SaveRefreshToken(ctx context.Context, plainToken string, rec *RefreshToken) error
+	GetRefreshToken(ctx context.Context, plainToken string) (*RefreshToken, error)
+	DeleteRefreshToken(ctx context.Context, plainToken string) error
+	RevokeByAccessTokenHash(ctx context.Context, accessHash []byte) error
+	RevokeByRefreshTokenHash(ctx context.Context, refreshHash []byte) error
+	MarkCodeIssued(ctx context.Context, codePlain string, rec CodeIssueRecord) error
+	GetCodeIssue(ctx context.Context, codePlain string) (*CodeIssueRecord, bool, error)
+}
+
+// TokenGenerator issues opaque random tokens.
+type TokenGenerator interface {
+	AuthorizationCode() (string, error)
+	AccessToken() (string, error)
+	RefreshToken() (string, error)
+}
+
+// ResourceOwnerAuthenticator performs end-user authentication and consent (out of RFC scope).
+type ResourceOwnerAuthenticator interface {
+	Authenticate(ctx context.Context, clientID string, scope Scope, state string) (resourceOwner string, denied bool, err error)
+}

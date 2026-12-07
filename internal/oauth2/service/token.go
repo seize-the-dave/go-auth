@@ -1,0 +1,305 @@
+package service
+
+import (
+	"context"
+	"encoding/base64"
+	"net/url"
+	"strings"
+
+	"go-auth/internal/oauth2"
+	"go-auth/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+)
+
+// TokenService handles the token endpoint (RFC 6749 section 3.2).
+type TokenService struct {
+	Clients    oauth2.ClientStore
+	Codes      oauth2.CodeStore
+	Tokens     oauth2.TokenStore
+	Generator  oauth2.TokenGenerator
+	Clock      oauth2.Clock
+	Config     oauth2.ServerConfig
+	Instrument *telemetry.Instrumentation
+}
+
+// Token processes a token request and returns tokens or a protocol error.
+func (s *TokenService) Token(ctx context.Context, req oauth2.TokenRequest, basicClientID, basicClientSecret string) (*oauth2.TokenResponse, error) {
+	tr := s.tracer()
+	ctx, span := tr.Start(ctx, "TokenService.Token")
+	defer span.End()
+	span.SetAttributes(attribute.String("grant_type", string(req.GrantType)))
+
+	switch req.GrantType {
+	case oauth2.GrantAuthorizationCode:
+		return s.authorizationCode(ctx, span, req, basicClientID, basicClientSecret)
+	case oauth2.GrantClientCredentials:
+		return s.clientCredentials(ctx, span, req, basicClientID, basicClientSecret)
+	case oauth2.GrantRefreshToken:
+		return s.refreshToken(ctx, span, req, basicClientID, basicClientSecret)
+	default:
+		err := oauth2.NewError(oauth2.ErrUnsupportedGrantType, "grant type not supported")
+		recordSpanError(span, err)
+		return nil, err
+	}
+}
+
+func (s *TokenService) authorizationCode(ctx context.Context, span telemetry.Span, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.TokenResponse, error) {
+	client, err := s.authenticateClient(ctx, req, basicID, basicSecret)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if !client.AllowsGrant(oauth2.GrantAuthorizationCode) {
+		err := oauth2.NewError(oauth2.ErrUnauthorizedClient, "grant not allowed")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if req.Code == "" {
+		err := oauth2.NewError(oauth2.ErrInvalidRequest, "code is required")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if req.RedirectURI == "" {
+		err := oauth2.NewError(oauth2.ErrInvalidRequest, "redirect_uri is required")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	if prior, ok, _ := s.Tokens.GetCodeIssue(ctx, req.Code); ok && prior != nil {
+		_ = s.Tokens.RevokeByAccessTokenHash(ctx, prior.AccessTokenHash)
+		_ = s.Tokens.RevokeByRefreshTokenHash(ctx, prior.RefreshTokenHash)
+		err := oauth2.NewError(oauth2.ErrInvalidGrant, "authorization code was already redeemed")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	codeRec, err := s.Codes.ConsumeCode(ctx, req.Code)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if codeRec.ClientID != client.ID || codeRec.RedirectURI != req.RedirectURI {
+		err := oauth2.NewError(oauth2.ErrInvalidGrant, "code mismatch")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	resp, accessHash, refreshHash, err := s.issueBearerTokens(ctx, client.ID, codeRec.Scope, codeRec.ResourceOwner, true)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	_ = s.Tokens.MarkCodeIssued(ctx, req.Code, oauth2.CodeIssueRecord{
+		AccessTokenHash:  accessHash,
+		RefreshTokenHash: refreshHash,
+	})
+	s.recordTokenMetric(ctx, string(oauth2.GrantAuthorizationCode), true)
+	span.SetAttributes(attribute.String("client_id", client.ID))
+	span.SetStatus(codes.Ok, "")
+	return resp, nil
+}
+
+func (s *TokenService) clientCredentials(ctx context.Context, span telemetry.Span, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.TokenResponse, error) {
+	client, err := s.authenticateClient(ctx, req, basicID, basicSecret)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if client.Type != oauth2.ClientConfidential {
+		err := oauth2.NewError(oauth2.ErrUnauthorizedClient, "public clients may not use client credentials")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if !client.AllowsGrant(oauth2.GrantClientCredentials) {
+		err := oauth2.NewError(oauth2.ErrUnauthorizedClient, "grant not allowed")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	scope := req.Scope
+	if len(scope) == 0 {
+		scope = client.Scopes
+	} else if !client.AllowsScope(scope) {
+		err := oauth2.NewError(oauth2.ErrInvalidScope, "invalid scope")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	resp, _, _, err := s.issueBearerTokens(ctx, client.ID, scope, "", false)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	s.recordTokenMetric(ctx, string(oauth2.GrantClientCredentials), true)
+	span.SetAttributes(attribute.String("client_id", client.ID))
+	span.SetStatus(codes.Ok, "")
+	return resp, nil
+}
+
+func (s *TokenService) refreshToken(ctx context.Context, span telemetry.Span, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.TokenResponse, error) {
+	client, err := s.authenticateClient(ctx, req, basicID, basicSecret)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if !client.AllowsGrant(oauth2.GrantRefreshToken) {
+		err := oauth2.NewError(oauth2.ErrUnauthorizedClient, "grant not allowed")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if req.RefreshToken == "" {
+		err := oauth2.NewError(oauth2.ErrInvalidRequest, "refresh_token is required")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	refreshRec, err := s.Tokens.GetRefreshToken(ctx, req.RefreshToken)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if refreshRec.ClientID != client.ID {
+		err := oauth2.NewError(oauth2.ErrInvalidGrant, "refresh token mismatch")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	scope, ok := refreshRec.Scope.Narrow(req.Scope)
+	if !ok {
+		err := oauth2.NewError(oauth2.ErrInvalidScope, "scope exceeds original grant")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	_ = s.Tokens.DeleteRefreshToken(ctx, req.RefreshToken)
+
+	resp, _, _, err := s.issueBearerTokens(ctx, client.ID, scope, refreshRec.ResourceOwner, true)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	s.recordTokenMetric(ctx, string(oauth2.GrantRefreshToken), true)
+	span.SetAttributes(attribute.String("client_id", client.ID))
+	span.SetStatus(codes.Ok, "")
+	return resp, nil
+}
+
+func (s *TokenService) issueBearerTokens(ctx context.Context, clientID string, scope oauth2.Scope, owner string, withRefresh bool) (*oauth2.TokenResponse, []byte, []byte, error) {
+	accessPlain, err := s.Generator.AccessToken()
+	if err != nil {
+		return nil, nil, nil, oauth2.NewError(oauth2.ErrServerError, "token generation failed")
+	}
+	now := s.Clock.Now()
+	accessRec := &oauth2.AccessToken{
+		TokenHash:     oauth2.HashToken(accessPlain),
+		ClientID:      clientID,
+		Scope:         scope,
+		ResourceOwner: owner,
+		ExpiresAt:     now.Add(s.Config.AccessTokenTTL),
+	}
+
+	var refreshPlain string
+	var refreshHash []byte
+	if withRefresh {
+		refreshPlain, err = s.Generator.RefreshToken()
+		if err != nil {
+			return nil, nil, nil, oauth2.NewError(oauth2.ErrServerError, "token generation failed")
+		}
+		refreshHash = oauth2.HashToken(refreshPlain)
+		accessRec.RefreshTokenHash = refreshHash
+		refreshRec := &oauth2.RefreshToken{
+			TokenHash:     refreshHash,
+			ClientID:      clientID,
+			Scope:         scope,
+			ResourceOwner: owner,
+			ExpiresAt:     now.Add(s.Config.RefreshTokenTTL),
+		}
+		if err := s.Tokens.SaveRefreshToken(ctx, refreshPlain, refreshRec); err != nil {
+			return nil, nil, nil, oauth2.NewError(oauth2.ErrServerError, "failed to store refresh token")
+		}
+	}
+
+	if err := s.Tokens.SaveAccessToken(ctx, accessPlain, accessRec); err != nil {
+		return nil, nil, nil, oauth2.NewError(oauth2.ErrServerError, "failed to store access token")
+	}
+
+	expiresIn := int64(s.Config.AccessTokenTTL.Seconds())
+	return &oauth2.TokenResponse{
+		AccessToken:  accessPlain,
+		TokenType:    "Bearer",
+		ExpiresIn:    expiresIn,
+		RefreshToken: refreshPlain,
+		Scope:        scope.String(),
+	}, accessRec.TokenHash, refreshHash, nil
+}
+
+func (s *TokenService) authenticateClient(ctx context.Context, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.Client, error) {
+	hasBasic := basicID != "" || basicSecret != ""
+	hasBody := req.ClientID != "" || req.ClientSecret != ""
+	if hasBasic && hasBody {
+		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "multiple authentication methods")
+	}
+
+	clientID := req.ClientID
+	clientSecret := req.ClientSecret
+	if hasBasic {
+		clientID = basicID
+		clientSecret = basicSecret
+	}
+	if clientID == "" {
+		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "client authentication failed")
+	}
+
+	client, err := s.Clients.GetClient(ctx, clientID)
+	if err != nil {
+		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "client authentication failed")
+	}
+	if client.Type == oauth2.ClientConfidential {
+		if !oauth2.SecretEqual(clientSecret, client.SecretHash) {
+			return nil, oauth2.NewError(oauth2.ErrInvalidClient, "client authentication failed")
+		}
+	}
+	return client, nil
+}
+
+// ParseBasicAuth decodes RFC 6749 section 2.3.1 client password authentication.
+func ParseBasicAuth(authHeader string) (clientID, clientSecret string, ok bool) {
+	const prefix = "Basic "
+	if !strings.HasPrefix(authHeader, prefix) {
+		return "", "", false
+	}
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(authHeader[len(prefix):]))
+	if err != nil {
+		return "", "", false
+	}
+	parts := strings.SplitN(string(raw), ":", 2)
+	if len(parts) != 2 {
+		return "", "", false
+	}
+	id, err1 := url.QueryUnescape(parts[0])
+	sec, err2 := url.QueryUnescape(parts[1])
+	if err1 != nil || err2 != nil {
+		return parts[0], parts[1], true
+	}
+	return id, sec, true
+}
+
+func (s *TokenService) recordTokenMetric(ctx context.Context, grantType string, success bool) {
+	if s.Instrument != nil {
+		s.Instrument.RecordTokenIssued(ctx, grantType, success)
+	}
+}
+
+func (s *TokenService) tracer() telemetry.Tracer {
+	if s.Instrument != nil {
+		return s.Instrument.Tracer
+	}
+	return telemetry.NopTracer{}
+}
+
+func recordSpanError(span telemetry.Span, err error) {
+	oe := oauth2.AsOAuthError(err)
+	span.RecordError(err)
+	span.SetAttributes(attribute.String("error", string(oe.Code)))
+	span.SetStatus(codes.Error, oe.Error())
+}

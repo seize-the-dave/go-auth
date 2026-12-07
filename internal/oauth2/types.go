@@ -1,0 +1,127 @@
+// Package oauth2 implements RFC 6749 OAuth 2.0 authorization server domain types.
+package oauth2
+
+import "time"
+
+// GrantType identifies an OAuth 2.0 grant type (RFC 6749 section 4.5).
+type GrantType string
+
+const (
+	GrantAuthorizationCode GrantType = "authorization_code"
+	GrantClientCredentials GrantType = "client_credentials"
+	GrantRefreshToken      GrantType = "refresh_token"
+)
+
+// ResponseType identifies an authorization endpoint response type (RFC 6749 section 3.1.1).
+type ResponseType string
+
+const (
+	ResponseTypeCode ResponseType = "code"
+)
+
+// ClientType is confidential or public (RFC 6749 section 2.1).
+type ClientType string
+
+const (
+	ClientConfidential ClientType = "confidential"
+	ClientPublic       ClientType = "public"
+)
+
+// Client represents a registered OAuth 2.0 client (RFC 6749 section 2).
+type Client struct {
+	ID           string
+	SecretHash   []byte // empty for public clients
+	Type         ClientType
+	RedirectURIs []string
+	GrantTypes   []GrantType
+	Scopes       Scope
+}
+
+// AllowsGrant returns true if the client is registered for the grant type.
+func (c *Client) AllowsGrant(gt GrantType) bool {
+	for _, g := range c.GrantTypes {
+		if g == gt {
+			return true
+		}
+	}
+	return false
+}
+
+// AllowsRedirectURI returns true if redirectURI exactly matches a registered URI.
+func (c *Client) AllowsRedirectURI(redirectURI string) bool {
+	for _, u := range c.RedirectURIs {
+		if u == redirectURI {
+			return true
+		}
+	}
+	return false
+}
+
+// AllowsScope returns true if every requested scope is permitted for the client.
+func (c *Client) AllowsScope(requested Scope) bool {
+	return c.Scopes.ContainsAll(requested)
+}
+
+// AuthorizationCode is a short-lived, single-use authorization code (RFC 6749 section 4.1).
+type AuthorizationCode struct {
+	Code         string
+	ClientID     string
+	RedirectURI  string
+	Scope        Scope
+	ResourceOwner string
+	ExpiresAt    time.Time
+}
+
+// AccessToken record stored server-side; plain token is returned once to the client.
+type AccessToken struct {
+	TokenHash []byte
+	ClientID  string
+	Scope     Scope
+	ResourceOwner string // empty for client_credentials
+	ExpiresAt time.Time
+	RefreshTokenHash []byte // link to refresh token when issued together
+}
+
+// RefreshToken record for refresh grant (RFC 6749 section 6).
+type RefreshToken struct {
+	TokenHash    []byte
+	ClientID     string
+	Scope        Scope
+	ResourceOwner string
+	ExpiresAt    time.Time
+}
+
+// TokenResponse is a successful token endpoint response (RFC 6749 section 5.1).
+type TokenResponse struct {
+	AccessToken  string
+	TokenType    string
+	ExpiresIn    int64
+	RefreshToken string
+	Scope        string
+}
+
+// AuthorizeRequest holds validated authorization endpoint parameters.
+type AuthorizeRequest struct {
+	ResponseType ResponseType
+	ClientID     string
+	RedirectURI  string
+	Scope        Scope
+	State        string
+}
+
+// AuthorizeResult is returned after successful resource owner authorization.
+type AuthorizeResult struct {
+	Code  string
+	State string
+}
+
+// TokenRequest holds token endpoint parameters after parsing.
+type TokenRequest struct {
+	GrantType    GrantType
+	Code         string
+	RedirectURI  string
+	RefreshToken string
+	Scope        Scope
+	ClientID     string
+	ClientSecret string
+}

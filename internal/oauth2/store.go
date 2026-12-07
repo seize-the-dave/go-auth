@@ -1,6 +1,9 @@
 package oauth2
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // ClientStore persists OAuth clients.
 type ClientStore interface {
@@ -31,6 +34,8 @@ type TokenStore interface {
 	GetCodeIssue(ctx context.Context, codePlain string) (*CodeIssueRecord, bool, error)
 	// RevokeToken invalidates the token when it exists and belongs to clientID (RFC 7009).
 	RevokeToken(ctx context.Context, plainToken string, hint TokenTypeHint, clientID string) error
+	// IntrospectToken returns token metadata; Active is false when unknown or expired (RFC 7662).
+	IntrospectToken(ctx context.Context, plainToken string, hint TokenTypeHint, now time.Time) (IntrospectionResult, error)
 }
 
 // TokenGenerator issues opaque random tokens.

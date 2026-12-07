@@ -76,21 +76,23 @@ type AuthorizationCode struct {
 
 // AccessToken record stored server-side; plain token is returned once to the client.
 type AccessToken struct {
-	TokenHash []byte
-	ClientID  string
-	Scope     Scope
-	ResourceOwner string // empty for client_credentials
-	ExpiresAt time.Time
+	TokenHash        []byte
+	ClientID         string
+	Scope            Scope
+	ResourceOwner    string // empty for client_credentials
+	IssuedAt         time.Time
+	ExpiresAt        time.Time
 	RefreshTokenHash []byte // link to refresh token when issued together
 }
 
 // RefreshToken record for refresh grant (RFC 6749 section 6).
 type RefreshToken struct {
-	TokenHash    []byte
-	ClientID     string
-	Scope        Scope
+	TokenHash     []byte
+	ClientID      string
+	Scope         Scope
 	ResourceOwner string
-	ExpiresAt    time.Time
+	IssuedAt      time.Time
+	ExpiresAt     time.Time
 }
 
 // TokenResponse is a successful token endpoint response (RFC 6749 section 5.1).
@@ -133,6 +135,26 @@ type RevokeRequest struct {
 	TokenTypeHint TokenTypeHint
 	ClientID      string
 	ClientSecret  string
+}
+
+// IntrospectRequest holds token introspection parameters (RFC 7662).
+type IntrospectRequest struct {
+	Token         string
+	TokenTypeHint TokenTypeHint
+	ClientID      string
+	ClientSecret  string
+}
+
+// IntrospectionResult is the introspection outcome (RFC 7662 section 2).
+type IntrospectionResult struct {
+	Active    bool
+	Scope     string
+	ClientID  string
+	Username  string
+	Sub       string
+	TokenType string
+	Exp       int64
+	Iat       int64
 }
 
 // TokenRequest holds token endpoint parameters after parsing.

@@ -50,3 +50,27 @@ func writeTokenError(w http.ResponseWriter, err error, wwwAuth bool) {
 func writeJSON(w http.ResponseWriter, v any) error {
 	return json.NewEncoder(w).Encode(v)
 }
+
+type introspectionResponse struct {
+	Active    bool   `json:"active"`
+	Scope     string `json:"scope,omitempty"`
+	ClientID  string `json:"client_id,omitempty"`
+	Username  string `json:"username,omitempty"`
+	Sub       string `json:"sub,omitempty"`
+	TokenType string `json:"token_type,omitempty"`
+	Exp       int64  `json:"exp,omitempty"`
+	Iat       int64  `json:"iat,omitempty"`
+}
+
+func introspectionResponseJSON(r oauth2.IntrospectionResult) introspectionResponse {
+	return introspectionResponse{
+		Active:    r.Active,
+		Scope:     r.Scope,
+		ClientID:  r.ClientID,
+		Username:  r.Username,
+		Sub:       r.Sub,
+		TokenType: r.TokenType,
+		Exp:       r.Exp,
+		Iat:       r.Iat,
+	}
+}

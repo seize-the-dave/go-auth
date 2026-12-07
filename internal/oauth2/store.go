@@ -29,6 +29,8 @@ type TokenStore interface {
 	RevokeByRefreshTokenHash(ctx context.Context, refreshHash []byte) error
 	MarkCodeIssued(ctx context.Context, codePlain string, rec CodeIssueRecord) error
 	GetCodeIssue(ctx context.Context, codePlain string) (*CodeIssueRecord, bool, error)
+	// RevokeToken invalidates the token when it exists and belongs to clientID (RFC 7009).
+	RevokeToken(ctx context.Context, plainToken string, hint TokenTypeHint, clientID string) error
 }
 
 // TokenGenerator issues opaque random tokens.

@@ -119,6 +119,22 @@ type AuthorizeResult struct {
 	State string
 }
 
+// TokenTypeHint suggests access or refresh token for revocation (RFC 7009 section 2.1).
+type TokenTypeHint string
+
+const (
+	TokenTypeHintAccessToken  TokenTypeHint = "access_token"
+	TokenTypeHintRefreshToken TokenTypeHint = "refresh_token"
+)
+
+// RevokeRequest holds token revocation endpoint parameters (RFC 7009).
+type RevokeRequest struct {
+	Token         string
+	TokenTypeHint TokenTypeHint
+	ClientID      string
+	ClientSecret  string
+}
+
 // TokenRequest holds token endpoint parameters after parsing.
 type TokenRequest struct {
 	GrantType    GrantType

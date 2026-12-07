@@ -199,6 +199,7 @@ func (s *TokenService) issueBearerTokens(ctx context.Context, clientID string, s
 		ClientID:      clientID,
 		Scope:         scope,
 		ResourceOwner: owner,
+		IssuedAt:      now,
 		ExpiresAt:     now.Add(s.Config.AccessTokenTTL),
 	}
 
@@ -216,6 +217,7 @@ func (s *TokenService) issueBearerTokens(ctx context.Context, clientID string, s
 			ClientID:      clientID,
 			Scope:         scope,
 			ResourceOwner: owner,
+			IssuedAt:      now,
 			ExpiresAt:     now.Add(s.Config.RefreshTokenTTL),
 		}
 		if err := s.Tokens.SaveRefreshToken(ctx, refreshPlain, refreshRec); err != nil {

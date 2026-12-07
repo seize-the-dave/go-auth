@@ -209,6 +209,79 @@ func (s *TokenStore) RevokeToken(_ context.Context, plainToken string, hint oaut
 	return nil
 }
 
+// IntrospectToken implements oauth2.TokenStore.
+func (s *TokenStore) IntrospectToken(_ context.Context, plainToken string, hint oauth2.TokenTypeHint, now time.Time) (oauth2.IntrospectionResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := accessKey(plainToken)
+	inactive := oauth2.IntrospectionResult{Active: false}
+
+	tryAccess := func() (oauth2.IntrospectionResult, bool) {
+		rec, ok := s.access[key]
+		if !ok {
+			return inactive, false
+		}
+		if now.After(rec.ExpiresAt) {
+			return inactive, true
+		}
+		return introspectionFromAccess(rec), true
+	}
+	tryRefresh := func() (oauth2.IntrospectionResult, bool) {
+		rec, ok := s.refresh[key]
+		if !ok {
+			return inactive, false
+		}
+		if now.After(rec.ExpiresAt) {
+			return inactive, true
+		}
+		return introspectionFromRefresh(rec), true
+	}
+
+	switch hint {
+	case oauth2.TokenTypeHintRefreshToken:
+		if res, ok := tryRefresh(); ok {
+			return res, nil
+		}
+		if res, ok := tryAccess(); ok {
+			return res, nil
+		}
+	default:
+		if res, ok := tryAccess(); ok {
+			return res, nil
+		}
+		if res, ok := tryRefresh(); ok {
+			return res, nil
+		}
+	}
+	return inactive, nil
+}
+
+func introspectionFromAccess(rec *oauth2.AccessToken) oauth2.IntrospectionResult {
+	return oauth2.IntrospectionResult{
+		Active:    true,
+		Scope:     rec.Scope.String(),
+		ClientID:  rec.ClientID,
+		Username:  rec.ResourceOwner,
+		Sub:       rec.ResourceOwner,
+		TokenType: "Bearer",
+		Exp:       rec.ExpiresAt.Unix(),
+		Iat:       rec.IssuedAt.Unix(),
+	}
+}
+
+func introspectionFromRefresh(rec *oauth2.RefreshToken) oauth2.IntrospectionResult {
+	return oauth2.IntrospectionResult{
+		Active:    true,
+		Scope:     rec.Scope.String(),
+		ClientID:  rec.ClientID,
+		Username:  rec.ResourceOwner,
+		Sub:       rec.ResourceOwner,
+		TokenType: "refresh_token",
+		Exp:       rec.ExpiresAt.Unix(),
+		Iat:       rec.IssuedAt.Unix(),
+	}
+}
+
 // MarkCodeIssued implements oauth2.TokenStore.
 func (s *TokenStore) MarkCodeIssued(_ context.Context, codePlain string, rec oauth2.CodeIssueRecord) error {
 	s.mu.Lock()

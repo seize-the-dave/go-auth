@@ -35,6 +35,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /authorize", s.wrap(s.handleAuthorize))
 	mux.Handle("POST /token", s.wrap(s.handleToken))
 	mux.Handle("POST /revoke", s.wrap(s.handleRevoke))
+	mux.Handle("POST /introspect", s.wrap(s.handleIntrospect))
 
 	h := http.Handler(mux)
 	for i := len(s.Middleware) - 1; i >= 0; i-- {
@@ -144,6 +145,37 @@ func (s *Server) handleRevoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+func (s *Server) handleIntrospect(w http.ResponseWriter, r *http.Request) {
+	if ct := r.Header.Get("Content-Type"); ct != "" && !strings.HasPrefix(ct, "application/x-www-form-urlencoded") {
+		writeTokenError(w, oauth2.NewError(oauth2.ErrInvalidRequest, "content-type must be application/x-www-form-urlencoded"), false)
+		return
+	}
+	params, err := parseFormRequest(r)
+	if err != nil {
+		writeTokenError(w, oauth2.AsOAuthError(err), false)
+		return
+	}
+
+	basicID, basicSecret, _ := service.ParseBasicAuth(r.Header.Get("Authorization"))
+	req := oauth2.IntrospectRequest{
+		Token:         params.Get("token"),
+		TokenTypeHint: oauth2.TokenTypeHint(params.Get("token_type_hint")),
+		ClientID:      params.Get("client_id"),
+		ClientSecret:  params.Get("client_secret"),
+	}
+	result, err := s.Token.Introspect(r.Context(), req, basicID, basicSecret)
+	if err != nil {
+		invalidClient := oauth2.AsOAuthError(err).Code == oauth2.ErrInvalidClient
+		writeTokenError(w, err, invalidClient)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json;charset=UTF-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Pragma", "no-cache")
+	_ = writeJSON(w, introspectionResponseJSON(result))
 }
 
 func parseFormRequest(r *http.Request) (url.Values, error) {

@@ -26,6 +26,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | 2.3 Client authentication | HTTP Basic + body params, constant-time secret compare |
 | RFC 7636 PKCE | `code_challenge` / `code_verifier` on auth code flow; required for public clients |
 | RFC 7009 Token revocation | `POST /revoke`, client auth, `token` + optional `token_type_hint` |
+| RFC 7662 Token introspection | `POST /introspect`, client auth, `active` + token metadata |
 
 ## Security
 

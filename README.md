@@ -42,6 +42,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for layout and RFC section mapping.
 go test -cover ./...
 ```
 
+CI runs on pull requests and `main` via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (`go vet`, `go test -race`, `go build`).
+
 ## Toolchain mismatch (`go1.22.12` does not match `go1.23.12`)
 
 This happens when `GOROOT` points at one Go install but `go` on `PATH` is another (often after switching mise versions). Fix:

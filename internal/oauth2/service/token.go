@@ -84,6 +84,10 @@ func (s *TokenService) authorizationCode(ctx context.Context, span telemetry.Spa
 		recordSpanError(span, err)
 		return nil, err
 	}
+	if err := oauth2.VerifyPKCE(req.CodeVerifier, codeRec.PKCE); err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
 
 	resp, accessHash, refreshHash, err := s.issueBearerTokens(ctx, client.ID, codeRec.Scope, codeRec.ResourceOwner, true)
 	if err != nil {

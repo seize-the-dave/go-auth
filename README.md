@@ -40,6 +40,8 @@ Each entry in `clients` supports:
 | `redirect_uris` | Required when `authorization_code` is in `grant_types` |
 | `grant_types` | e.g. `authorization_code`, `client_credentials`, `refresh_token` |
 | `scopes` | JSON array of scope strings (or `scopes_string` space-delimited) |
+| `access_token_format` | `opaque` (default) or `jwt` ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html)) |
+| `access_token_audiences` | JWT `aud` values when format is `jwt` (defaults to the AS issuer) |
 
 ### Authorization code flow
 

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"net/url"
 	"strings"
+	"time"
 
 	"go-auth/internal/oauth2"
 	"go-auth/internal/telemetry"
@@ -22,6 +23,10 @@ type TokenService struct {
 	Clock      oauth2.Clock
 	Config     oauth2.ServerConfig
 	Instrument *telemetry.Instrumentation
+	// Issuer is the authorization server issuer identifier (RFC 8414 / RFC 9068 iss).
+	Issuer string
+	// AccessJWT signs RFC 9068 JWT access tokens when a client requests format=jwt.
+	AccessJWT oauth2.AccessTokenJWTSigner
 	// JWTAccess optionally verifies JWT access tokens during introspection (RFC 7515).
 	// When nil, only opaque tokens from TokenStore are introspected.
 	JWTAccess oauth2.JWTVerifier
@@ -95,7 +100,7 @@ func (s *TokenService) authorizationCode(ctx context.Context, span telemetry.Spa
 		return nil, err
 	}
 
-	resp, accessHash, refreshHash, err := s.issueBearerTokens(ctx, client.ID, codeRec.Scope, codeRec.ResourceOwner, true)
+	resp, accessHash, refreshHash, err := s.issueBearerTokens(ctx, client, codeRec.Scope, codeRec.ResourceOwner, true)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -135,7 +140,7 @@ func (s *TokenService) clientCredentials(ctx context.Context, span telemetry.Spa
 		return nil, err
 	}
 
-	resp, _, _, err := s.issueBearerTokens(ctx, client.ID, scope, "", false)
+	resp, _, _, err := s.issueBearerTokens(ctx, client, scope, "", false)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -183,7 +188,7 @@ func (s *TokenService) refreshToken(ctx context.Context, span telemetry.Span, re
 
 	_ = s.Tokens.DeleteRefreshToken(ctx, req.RefreshToken)
 
-	resp, _, _, err := s.issueBearerTokens(ctx, client.ID, scope, refreshRec.ResourceOwner, true)
+	resp, _, _, err := s.issueBearerTokens(ctx, client, scope, refreshRec.ResourceOwner, true)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -194,19 +199,21 @@ func (s *TokenService) refreshToken(ctx context.Context, span telemetry.Span, re
 	return resp, nil
 }
 
-func (s *TokenService) issueBearerTokens(ctx context.Context, clientID string, scope oauth2.Scope, owner string, withRefresh bool) (*oauth2.TokenResponse, []byte, []byte, error) {
-	accessPlain, err := s.Generator.AccessToken()
-	if err != nil {
-		return nil, nil, nil, oauth2.NewError(oauth2.ErrServerError, "token generation failed")
-	}
+func (s *TokenService) issueBearerTokens(ctx context.Context, client *oauth2.Client, scope oauth2.Scope, owner string, withRefresh bool) (*oauth2.TokenResponse, []byte, []byte, error) {
 	now := s.Clock.Now()
+	expiresAt := now.Add(s.Config.AccessTokenTTL)
+
+	accessPlain, err := s.issueAccessTokenValue(client, scope, owner, now, expiresAt)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	accessRec := &oauth2.AccessToken{
 		TokenHash:     oauth2.HashToken(accessPlain),
-		ClientID:      clientID,
+		ClientID:      client.ID,
 		Scope:         scope,
 		ResourceOwner: owner,
 		IssuedAt:      now,
-		ExpiresAt:     now.Add(s.Config.AccessTokenTTL),
+		ExpiresAt:     expiresAt,
 	}
 
 	var refreshPlain string
@@ -220,7 +227,7 @@ func (s *TokenService) issueBearerTokens(ctx context.Context, clientID string, s
 		accessRec.RefreshTokenHash = refreshHash
 		refreshRec := &oauth2.RefreshToken{
 			TokenHash:     refreshHash,
-			ClientID:      clientID,
+			ClientID:      client.ID,
 			Scope:         scope,
 			ResourceOwner: owner,
 			IssuedAt:      now,
@@ -243,6 +250,32 @@ func (s *TokenService) issueBearerTokens(ctx context.Context, clientID string, s
 		RefreshToken: refreshPlain,
 		Scope:        scope.String(),
 	}, accessRec.TokenHash, refreshHash, nil
+}
+
+func (s *TokenService) issueAccessTokenValue(client *oauth2.Client, scope oauth2.Scope, owner string, now, expiresAt time.Time) (string, error) {
+	if !client.UsesJWTAccessTokens() {
+		accessPlain, err := s.Generator.AccessToken()
+		if err != nil {
+			return "", oauth2.NewError(oauth2.ErrServerError, "token generation failed")
+		}
+		return accessPlain, nil
+	}
+	if s.AccessJWT == nil {
+		return "", oauth2.NewError(oauth2.ErrServerError, "JWT access tokens are not configured")
+	}
+	if s.Issuer == "" {
+		return "", oauth2.NewError(oauth2.ErrServerError, "issuer is required for JWT access tokens")
+	}
+	jti, err := s.Generator.AccessToken()
+	if err != nil {
+		return "", oauth2.NewError(oauth2.ErrServerError, "token generation failed")
+	}
+	claims := oauth2.BuildAccessTokenClaims(s.Issuer, client, scope, owner, now, expiresAt, jti)
+	compact, err := s.AccessJWT.SignAccessToken(claims)
+	if err != nil {
+		return "", oauth2.NewError(oauth2.ErrServerError, "failed to sign JWT access token")
+	}
+	return compact, nil
 }
 
 func (s *TokenService) authenticateClient(ctx context.Context, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.Client, error) {
@@ -309,7 +342,7 @@ func (s *TokenService) deviceCode(ctx context.Context, span telemetry.Span, req 
 		return nil, err
 	}
 
-	resp, _, _, err := s.issueBearerTokens(ctx, client.ID, rec.Scope, rec.ResourceOwner, true)
+	resp, _, _, err := s.issueBearerTokens(ctx, client, rec.Scope, rec.ResourceOwner, true)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err

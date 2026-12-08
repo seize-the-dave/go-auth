@@ -38,6 +38,44 @@ func TestLoadClientStore(t *testing.T) {
 	if c.Type != oauth2.ClientConfidential || !c.AllowsGrant(oauth2.GrantAuthorizationCode) {
 		t.Fatalf("client %+v", c)
 	}
+	if c.AccessTokenFormat != oauth2.AccessTokenFormatOpaque {
+		t.Fatalf("default format %q", c.AccessTokenFormat)
+	}
+}
+
+func TestLoadClientStoreJWTAccessTokenFormat(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "clients.json")
+	err := os.WriteFile(path, []byte(`{
+  "clients": [{
+    "client_id": "app",
+    "client_secret": "sec",
+    "type": "confidential",
+    "redirect_uris": ["https://app/cb"],
+    "grant_types": ["client_credentials"],
+    "scopes": ["api"],
+    "access_token_format": "jwt",
+    "access_token_audiences": ["https://rs.example"]
+  }]
+}`), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := config.LoadClientStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := store.GetClient(context.Background(), "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.UsesJWTAccessTokens() {
+		t.Fatal("expected jwt format")
+	}
+	if len(c.AccessTokenAudiences) != 1 || c.AccessTokenAudiences[0] != "https://rs.example" {
+		t.Fatalf("audiences %+v", c.AccessTokenAudiences)
+	}
 }
 
 func TestLoadClientStoreValidation(t *testing.T) {

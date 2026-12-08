@@ -11,6 +11,9 @@ const AlgorithmNone = "none"
 // HeaderTypeJWT is the recommended "typ" value for JWTs (RFC 7519 section 5.1).
 const HeaderTypeJWT = "JWT"
 
+// HeaderTypeAccessToken is the JWT access token type (RFC 9068 section 2.1).
+const HeaderTypeAccessToken = "at+jwt"
+
 // Header is a JOSE Header for JWT compact serialization (RFC 7519 section 5).
 // Cryptographic verification is out of scope for this package (see RFC 7515 / 7518).
 type Header struct {

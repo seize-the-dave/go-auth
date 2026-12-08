@@ -39,4 +39,4 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 
 ## Extension points
 
-Replace `memory` stores with persistent implementations of `oauth2.ClientStore`, `oauth2.CodeStore`, and `oauth2.TokenStore`. Swap `memory.FixedAuthenticator` for a real login and consent UI.
+Replace `memory` stores with persistent implementations of `oauth2.CodeStore` and `oauth2.TokenStore`. Clients load from JSON via `internal/config` (`-clients-file` / `GO_AUTH_CLIENTS_FILE`) into `memory.ClientStore`. Swap `memory.FixedAuthenticator` for a real login and consent UI.

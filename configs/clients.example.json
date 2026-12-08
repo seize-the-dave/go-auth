@@ -1,0 +1,16 @@
+{
+  "clients": [
+    {
+      "client_id": "demo-client",
+      "client_secret": "demo-secret",
+      "type": "confidential",
+      "redirect_uris": ["http://localhost:9000/callback"],
+      "grant_types": [
+        "authorization_code",
+        "client_credentials",
+        "refresh_token"
+      ],
+      "scopes": ["openid", "profile"]
+    }
+  ]
+}

@@ -16,12 +16,27 @@ RFC 6749 OAuth 2.0 authorization server in Go.
 go run ./cmd/authserver -addr :8080
 ```
 
-Demo client (logged at startup):
+OAuth clients are loaded from a JSON file (default [`configs/clients.example.json`](configs/clients.example.json)). Override with `-clients-file` or `GO_AUTH_CLIENTS_FILE`.
+
+Example demo client in that file:
 
 - `client_id`: `demo-client`
 - `client_secret`: `demo-secret`
 - `redirect_uri`: `http://localhost:9000/callback`
 - Scopes: `openid profile`
+
+### Client configuration
+
+Each entry in `clients` supports:
+
+| Field | Description |
+|-------|-------------|
+| `client_id` | Required |
+| `client_secret` | Required for `confidential` clients (hashed at load time; never logged) |
+| `type` | `confidential` or `public` |
+| `redirect_uris` | Required when `authorization_code` is in `grant_types` |
+| `grant_types` | e.g. `authorization_code`, `client_credentials`, `refresh_token` |
+| `scopes` | JSON array of scope strings (or `scopes_string` space-delimited) |
 
 ### Authorization code flow
 

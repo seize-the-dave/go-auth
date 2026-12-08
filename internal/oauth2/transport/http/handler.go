@@ -135,6 +135,9 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		}
 		req.DPoP = proof
 	}
+	if r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
+		req.ClientCertificate = r.TLS.PeerCertificates[0]
+	}
 
 	resp, err := s.Token.Token(r.Context(), req, basicID, basicSecret)
 	if err != nil {

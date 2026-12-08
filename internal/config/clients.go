@@ -18,16 +18,24 @@ type ClientsFile struct {
 
 // ClientEntry is one OAuth client in a clients file.
 type ClientEntry struct {
-	ClientID             string   `json:"client_id"`
-	ClientSecret         string   `json:"client_secret,omitempty"`
-	Type                 string   `json:"type"`
-	RedirectURIs         []string `json:"redirect_uris"`
-	GrantTypes           []string `json:"grant_types"`
-	Scopes               []string `json:"scopes"`
-	ScopesString         string   `json:"scopes_string,omitempty"` // alternative: space-delimited
-	AccessTokenFormat    string   `json:"access_token_format,omitempty"`
-	AccessTokenAudiences []string `json:"access_token_audiences,omitempty"`
-	Resources            []string `json:"resources,omitempty"`
+	ClientID                        string   `json:"client_id"`
+	ClientSecret                    string   `json:"client_secret,omitempty"`
+	Type                            string   `json:"type"`
+	RedirectURIs                    []string `json:"redirect_uris"`
+	GrantTypes                      []string `json:"grant_types"`
+	Scopes                          []string `json:"scopes"`
+	ScopesString                    string   `json:"scopes_string,omitempty"` // alternative: space-delimited
+	AccessTokenFormat               string   `json:"access_token_format,omitempty"`
+	AccessTokenAudiences            []string `json:"access_token_audiences,omitempty"`
+	Resources                       []string `json:"resources,omitempty"`
+	TokenEndpointAuthMethod         string   `json:"token_endpoint_auth_method,omitempty"`
+	TLSClientAuthSubjectDN          string   `json:"tls_client_auth_subject_dn,omitempty"`
+	TLSClientAuthSANDNS             string   `json:"tls_client_auth_san_dns,omitempty"`
+	TLSClientAuthSANURI             string   `json:"tls_client_auth_san_uri,omitempty"`
+	TLSClientAuthSANIP              string   `json:"tls_client_auth_san_ip,omitempty"`
+	TLSClientAuthSANEmail           string   `json:"tls_client_auth_san_email,omitempty"`
+	TLSClientCertificateThumbprints []string `json:"tls_client_certificate_thumbprints,omitempty"`
+	TLSCertificateBoundAccessTokens bool     `json:"tls_client_certificate_bound_access_tokens,omitempty"`
 }
 
 // LoadClientStore reads a JSON clients file into an in-memory ClientStore.
@@ -78,13 +86,20 @@ func (e *ClientEntry) toClient() (*oauth2.Client, error) {
 	if grants.has(oauth2.GrantAuthorizationCode) && len(e.RedirectURIs) == 0 {
 		return nil, fmt.Errorf("redirect_uris required for authorization_code grant")
 	}
+	authMethod := strings.TrimSpace(e.TokenEndpointAuthMethod)
+	mtlsAuth := authMethod == oauth2.ClientAuthTLSClientAuth || authMethod == oauth2.ClientAuthSelfSignedTLSClientAuth
 	var secretHash []byte
 	switch ctype {
 	case oauth2.ClientConfidential:
-		if e.ClientSecret == "" {
+		if mtlsAuth {
+			if e.ClientSecret != "" {
+				return nil, fmt.Errorf("mTLS clients must not have client_secret")
+			}
+		} else if e.ClientSecret == "" {
 			return nil, fmt.Errorf("client_secret is required for confidential clients")
+		} else {
+			secretHash = oauth2.HashToken(e.ClientSecret)
 		}
-		secretHash = oauth2.HashToken(e.ClientSecret)
 	case oauth2.ClientPublic:
 		if e.ClientSecret != "" {
 			return nil, fmt.Errorf("public clients must not have client_secret")
@@ -95,15 +110,23 @@ func (e *ClientEntry) toClient() (*oauth2.Client, error) {
 		return nil, err
 	}
 	return &oauth2.Client{
-		ID:                   e.ClientID,
-		SecretHash:           secretHash,
-		Type:                 ctype,
-		RedirectURIs:         append([]string(nil), e.RedirectURIs...),
-		GrantTypes:           grants,
-		Scopes:               scope,
-		AccessTokenFormat:    format,
-		AccessTokenAudiences: append([]string(nil), e.AccessTokenAudiences...),
-		Resources:            append([]string(nil), e.Resources...),
+		ID:                              e.ClientID,
+		SecretHash:                      secretHash,
+		Type:                            ctype,
+		RedirectURIs:                    append([]string(nil), e.RedirectURIs...),
+		GrantTypes:                      grants,
+		Scopes:                          scope,
+		AccessTokenFormat:               format,
+		AccessTokenAudiences:            append([]string(nil), e.AccessTokenAudiences...),
+		Resources:                       append([]string(nil), e.Resources...),
+		TokenEndpointAuthMethod:         authMethod,
+		TLSClientAuthSubjectDN:          e.TLSClientAuthSubjectDN,
+		TLSClientAuthSANDNS:             e.TLSClientAuthSANDNS,
+		TLSClientAuthSANURI:             e.TLSClientAuthSANURI,
+		TLSClientAuthSANIP:              e.TLSClientAuthSANIP,
+		TLSClientAuthSANEmail:           e.TLSClientAuthSANEmail,
+		TLSClientCertificateThumbprints: append([]string(nil), e.TLSClientCertificateThumbprints...),
+		TLSCertificateBoundAccessTokens: e.TLSCertificateBoundAccessTokens,
 	}, nil
 }
 

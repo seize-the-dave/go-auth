@@ -260,9 +260,12 @@ func (s *TokenStore) IntrospectToken(_ context.Context, plainToken string, hint 
 func introspectionFromAccess(rec *oauth2.AccessToken) oauth2.IntrospectionResult {
 	tokenType := "Bearer"
 	var cnf *jwt.Confirmation
-	if rec.ConfirmationJKT != "" {
+	switch {
+	case rec.ConfirmationJKT != "":
 		tokenType = oauth2.TokenTypeDPoP
 		cnf = jwt.ConfirmationJKT(rec.ConfirmationJKT)
+	case rec.ConfirmationX5TS256 != "":
+		cnf = &jwt.Confirmation{X5TSHA256: rec.ConfirmationX5TS256}
 	}
 	return oauth2.IntrospectionResult{
 		Active:       true,
@@ -280,8 +283,11 @@ func introspectionFromAccess(rec *oauth2.AccessToken) oauth2.IntrospectionResult
 
 func introspectionFromRefresh(rec *oauth2.RefreshToken) oauth2.IntrospectionResult {
 	var cnf *jwt.Confirmation
-	if rec.ConfirmationJKT != "" {
+	switch {
+	case rec.ConfirmationJKT != "":
 		cnf = jwt.ConfirmationJKT(rec.ConfirmationJKT)
+	case rec.ConfirmationX5TS256 != "":
+		cnf = &jwt.Confirmation{X5TSHA256: rec.ConfirmationX5TS256}
 	}
 	return oauth2.IntrospectionResult{
 		Active:       true,

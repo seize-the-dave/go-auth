@@ -2,6 +2,7 @@
 package oauth2
 
 import (
+	"crypto/x509"
 	"time"
 
 	"go-auth/internal/jwt"
@@ -54,6 +55,18 @@ type Client struct {
 	AccessTokenAudiences []string
 	// Resources are registered resource indicators (RFC 8707). Empty allows any valid resource.
 	Resources []string
+	// TokenEndpointAuthMethod selects client authentication (empty = secret/basic/none by client type).
+	TokenEndpointAuthMethod string
+	// TLS client auth subject indicators (RFC 8705 §2.1); use exactly one for tls_client_auth.
+	TLSClientAuthSubjectDN string
+	TLSClientAuthSANDNS    string
+	TLSClientAuthSANURI    string
+	TLSClientAuthSANIP     string
+	TLSClientAuthSANEmail  string
+	// TLSClientCertificateThumbprints are x5t#S256 values for self_signed_tls_client_auth.
+	TLSClientCertificateThumbprints []string
+	// TLSCertificateBoundAccessTokens requests certificate-bound access tokens (RFC 8705 §3.4).
+	TLSCertificateBoundAccessTokens bool
 }
 
 // UsesJWTAccessTokens reports whether the client should receive RFC 9068 JWT access tokens.
@@ -111,6 +124,8 @@ type AccessToken struct {
 	RefreshTokenHash []byte // link to refresh token when issued together
 	// ConfirmationJKT is the DPoP JWK thumbprint when the token is sender-constrained (RFC 9449).
 	ConfirmationJKT string
+	// ConfirmationX5TS256 is the certificate thumbprint for mTLS-bound tokens (RFC 8705).
+	ConfirmationX5TS256 string
 }
 
 // RefreshToken record for refresh grant (RFC 6749 section 6).
@@ -124,6 +139,8 @@ type RefreshToken struct {
 	ExpiresAt     time.Time
 	// ConfirmationJKT binds refresh tokens for public clients using DPoP (RFC 9449).
 	ConfirmationJKT string
+	// ConfirmationX5TS256 binds refresh tokens to an mTLS client certificate (RFC 8705 §4).
+	ConfirmationX5TS256 string
 }
 
 // TokenResponse is a successful token endpoint response (RFC 6749 section 5.1).
@@ -206,4 +223,6 @@ type TokenRequest struct {
 	Resources    []string // RFC 8707
 	// DPoP is an optional verified proof from the DPoP header (RFC 9449).
 	DPoP *DPoPProof
+	// ClientCertificate is the TLS client cert from the token request connection (RFC 8705).
+	ClientCertificate *x509.Certificate
 }

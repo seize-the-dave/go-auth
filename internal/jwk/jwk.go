@@ -26,6 +26,9 @@ type Key struct {
 	Curve string `json:"crv,omitempty"`
 	X     string `json:"x,omitempty"`
 	Y     string `json:"y,omitempty"`
+
+	// Symmetric key parameter (RFC 7517 section 6.4); used for thumbprints.
+	OctKey string `json:"k,omitempty"`
 }
 
 // Set is a JWK Set (RFC 7517 section 5).

@@ -64,13 +64,15 @@ Each entry in `clients` supports:
 
 `GET /.well-known/oauth-authorization-server` returns RFC 8414 metadata (includes `jwks_uri`). Set issuer with `-issuer` (default `http://localhost:8080`).
 
+`GET /.well-known/openid-configuration` returns [OpenID Connect Discovery 1.0](https://openid.net/specs/openid-connect-discovery-1_0.html) OP metadata for the same issuer (required fields plus overlapping AS endpoints such as revoke/introspect/PAR). Both documents use the configured `-issuer` (trimmed; no query or fragment). CORS `Access-Control-Allow-Origin: *` is set on these JSON endpoints.
+
 Authorization redirects include `iss` matching that issuer (RFC 9207). Clients that talk to multiple authorization servers should reject responses whose `iss` does not match the expected metadata `issuer`. Production issuers should use the `https` scheme with no query or fragment.
 
 `GET /.well-known/jwks.json` returns the public JWK Set (RFC 7517) for offline JWT verification.
 
 ### OpenID Connect (ID Token + UserInfo)
 
-Authorize with `scope` including `openid` (optional `nonce`). The authorization-code token response includes a signed `id_token`. Call `GET /userinfo` with `Authorization: Bearer <access_token>` for `{"sub": ...}`. Discovery: `GET /.well-known/openid-configuration`.
+Authorize with `scope` including `openid` (optional `nonce`). The authorization-code token response includes a signed `id_token`. Call `GET /userinfo` with `Authorization: Bearer <access_token>` for `{"sub": ...}`.
 
 ID Tokens include `amr` when the authenticator reports authentication methods ([RFC 8176](https://www.rfc-editor.org/rfc/rfc8176.html)). The in-memory demo authenticator maps to `pwd` (password). Custom authenticators should return registry values such as `otp`, `mfa`, `hwk`, or `sms`. Clients may set `required_amr` to refuse weaker methods at `/authorize`.
 

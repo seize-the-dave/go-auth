@@ -70,3 +70,78 @@ func TestWellKnownOAuthAuthorizationServer(t *testing.T) {
 		t.Fatalf("authorization_response_iss_parameter_supported %v", doc["authorization_response_iss_parameter_supported"])
 	}
 }
+
+func TestWellKnownOpenIDConfiguration(t *testing.T) {
+	t.Parallel()
+	httpSrv := &oauthhttp.Server{
+		Issuer: "https://op.example.com/",
+		Authorize: &service.AuthorizeService{
+			Clients: memory.NewClientStore(),
+			Codes:   memory.NewCodeStore(),
+			Tokens:  oauth2.DefaultTokenGenerator{},
+			Auth:    memory.FixedAuthenticator{},
+			Clock:   oauth2.RealClock{},
+			Config:  oauth2.DefaultConfig(),
+		},
+		Token: &service.TokenService{
+			Clients:   memory.NewClientStore(),
+			Codes:     memory.NewCodeStore(),
+			Tokens:    memory.NewTokenStore(),
+			Generator: oauth2.DefaultTokenGenerator{},
+			Clock:     oauth2.RealClock{},
+			Config:    oauth2.DefaultConfig(),
+		},
+	}
+	srv := httptest.NewServer(httpSrv.Handler())
+	defer srv.Close()
+
+	resp, err := http.Get(srv.URL + "/.well-known/openid-configuration")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "application/json" {
+		t.Fatalf("content-type %q", ct)
+	}
+	if ao := resp.Header.Get("Access-Control-Allow-Origin"); ao != "*" {
+		t.Fatalf("CORS %q", ao)
+	}
+	var doc map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["issuer"] != "https://op.example.com" {
+		t.Fatalf("issuer %v", doc["issuer"])
+	}
+	required := []string{
+		"authorization_endpoint",
+		"token_endpoint",
+		"userinfo_endpoint",
+		"jwks_uri",
+		"response_types_supported",
+		"subject_types_supported",
+		"id_token_signing_alg_values_supported",
+		"scopes_supported",
+		"claims_supported",
+		"grant_types_supported",
+		"revocation_endpoint",
+		"introspection_endpoint",
+	}
+	for _, k := range required {
+		if doc[k] == nil {
+			t.Fatalf("missing %s in %v", k, doc)
+		}
+	}
+	if doc["userinfo_endpoint"] != "https://op.example.com/userinfo" {
+		t.Fatalf("userinfo_endpoint %v", doc["userinfo_endpoint"])
+	}
+	if doc["jwks_uri"] != "https://op.example.com/.well-known/jwks.json" {
+		t.Fatalf("jwks_uri %v", doc["jwks_uri"])
+	}
+	if doc["request_parameter_supported"] != true || doc["request_uri_parameter_supported"] != true {
+		t.Fatalf("request flags %v %v", doc["request_parameter_supported"], doc["request_uri_parameter_supported"])
+	}
+}

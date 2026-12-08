@@ -1,0 +1,82 @@
+package bearer_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"go-auth/internal/oauth2"
+	"go-auth/internal/store/memory"
+	"go-auth/pkg/oauth2/bearer"
+)
+
+func TestTokenFromRequest(t *testing.T) {
+	t.Parallel()
+	req := httptest.NewRequest(http.MethodGet, "https://rs.example/api", nil)
+	req.Header.Set("Authorization", "Bearer abc.def.ghi")
+	tok, err := bearer.TokenFromRequest(req)
+	if err != nil || tok != "abc.def.ghi" {
+		t.Fatalf("tok=%q err=%v", tok, err)
+	}
+	req.Header.Set("Authorization", "Basic x")
+	if _, err := bearer.TokenFromRequest(req); err == nil {
+		t.Fatal("expected scheme error")
+	}
+}
+
+func TestValidatorOpaqueTokenAndChallenge(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	store := memory.NewTokenStore()
+	plain, _ := oauth2.DefaultTokenGenerator{}.AccessToken()
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	_ = store.SaveAccessToken(ctx, plain, &oauth2.AccessToken{
+		TokenHash:     oauth2.HashToken(plain),
+		ClientID:      "c1",
+		Scope:         oauth2.ParseScope("api.read"),
+		ResourceOwner: "user-1",
+		Resources:     []string{"https://rs.example"},
+		IssuedAt:      now,
+		ExpiresAt:     now.Add(time.Hour),
+	})
+	v := &bearer.Validator{
+		Tokens: store,
+		Clock:  clockFunc(func() time.Time { return now }),
+		Realm:  "api",
+	}
+	res, err := v.ValidateAccessToken(ctx, plain)
+	if err != nil || !res.Active || res.ClientID != "c1" || res.Sub != "user-1" {
+		t.Fatalf("res=%+v err=%v", res, err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "https://rs.example/api", nil)
+	rr := httptest.NewRecorder()
+	v.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got, ok := bearer.ResultFromContext(r.Context())
+		if !ok || got.ClientID != "c1" {
+			t.Fatalf("context result %+v ok=%v", got, ok)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})).ServeHTTP(rr, req)
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("status %d", rr.Code)
+	}
+	if wa := rr.Header().Get("WWW-Authenticate"); wa == "" || wa[:6] != "Bearer" {
+		t.Fatalf("WWW-Authenticate %q", wa)
+	}
+
+	req.Header.Set("Authorization", "Bearer "+plain)
+	rr = httptest.NewRecorder()
+	v.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})).ServeHTTP(rr, req)
+	if rr.Code != http.StatusNoContent {
+		t.Fatalf("status %d", rr.Code)
+	}
+}
+
+type clockFunc func() time.Time
+
+func (c clockFunc) Now() time.Time { return c() }

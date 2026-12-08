@@ -53,7 +53,8 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 9126 PAR | `POST /par` issues single-use `request_uri`; `/authorize?client_id&request_uri`; metadata `pushed_authorization_request_endpoint` |
 | RFC 9101 JAR | Signed `request` JWT on `/authorize` and `/par`; verify via client JWKS; metadata `request_object_signing_alg_values_supported` |
 | RFC 9396 RAR | `authorization_details` on authorize/PAR/token; persisted on codes/tokens; introspection + JWT claim; metadata `authorization_details_types_supported` |
-| RFC 7521 Assertions | Shared assertion claim validation + `AssertionRegistry` profiles; client_assertion auth and jwt/saml bearer grant hooks (profiles in follow-ups) |
+| RFC 7521 Assertions | Shared assertion claim validation + `AssertionRegistry` profiles; client_assertion auth and jwt/saml bearer grant hooks |
+| RFC 7523 JWT Bearer | `JWTBearerGrantProfile` (trusted issuer JWKS) + `ClientAssertionJWTProfile` (`private_key_jwt` via client JWKS); `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` |
 
 ## JWT Best Current Practices (RFC 8725)
 

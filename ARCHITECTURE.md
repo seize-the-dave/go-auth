@@ -42,6 +42,18 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 8707 Resource Indicators | `resource` on authorize/token/device; audience-restricted JWT/`aud` on introspection |
 | RFC 6750 Bearer token usage | `pkg/oauth2/bearer` for resource servers: parse header, validate opaque/JWT, `WWW-Authenticate` |
 | RFC 9701 JWT introspection response | `Accept: application/token-introspection+jwt`; signed response with `token_introspection` claim |
+| RFC 8725 JWT BCP | Explicit alg allowlists; `alg=none` rejected by default; prefer `iss`/`aud`/`exp` checks; `typ` discrimination for access vs introspection JWTs |
+
+## JWT Best Current Practices (RFC 8725)
+
+| Practice | go-auth behavior |
+|----------|------------------|
+| Explicit algorithm allowlists | `jws.VerifyOptions.Allowed` / `jwa.KeySet.VerifyOptions` list RS*/ES* (or HS* only when explicitly configured) |
+| Reject `alg=none` | Default for JWS verify and JWT verifiers (`AllowNone` / `RejectUnsecured`) |
+| Validate `iss` / `aud` / `exp` | Available via `jwt.ValidateOptions`; JWT access introspection enables issuer + exp |
+| Avoid algorithm confusion | KeySet matches `kid`+`alg`; HS* and RS*/ES* are not mixed in the default AS key set |
+| Distinguish JWT uses via `typ` | Access tokens use `at+jwt`; introspection responses use `token-introspection+jwt` |
+| No JWT compression | Compact JWS only; no `zip` / compressed payloads |
 
 ## Security
 

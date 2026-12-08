@@ -37,7 +37,8 @@ Each entry in `clients` supports:
 | `client_id` | Required |
 | `client_secret` | Required for `confidential` clients (hashed at load time; never logged) |
 | `type` | `confidential` or `public` |
-| `redirect_uris` | Required when `authorization_code` is in `grant_types` |
+| `application_type` | Optional: `native` ([RFC 8252](https://www.rfc-editor.org/rfc/rfc8252.html)) or `web` ([RFC 10017](https://www.rfc-editor.org/rfc/rfc10017.html)); native must be `public` and enforces redirect/PKCE policy |
+| `redirect_uris` | Required when `authorization_code` is in `grant_types`; native/web types validate scheme (private-use, loopback, or https) |
 | `grant_types` | e.g. `authorization_code`, `client_credentials`, `refresh_token` |
 | `scopes` | JSON array of scope strings (or `scopes_string` space-delimited) |
 | `access_token_format` | `opaque` (default) or `jwt` ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html)) |
@@ -94,7 +95,7 @@ Resource servers can validate access tokens with [`pkg/oauth2/bearer`](pkg/oauth
 
 ## Security (RFC 9700)
 
-Defaults follow the OAuth 2.0 Security BCP where implemented: authorization code + PKCE for public clients, no implicit or password grants, exact redirect URI matching, and refresh-token rotation. Sender-constrained tokens (DPoP / mTLS) are tracked as follow-ups. See the security section in [ARCHITECTURE.md](ARCHITECTURE.md) for the threat model and deployment notes.
+Defaults follow the OAuth 2.0 Security BCP where implemented: authorization code + PKCE for public clients, no implicit or password grants, exact redirect URI matching (loopback any-port for native apps), and refresh-token rotation. Native clients use `application_type=native` with private-use / loopback / claimed-HTTPS redirects and S256 PKCE. See the security section in [ARCHITECTURE.md](ARCHITECTURE.md) for the threat model and deployment notes.
 
 ## Documentation
 

@@ -61,6 +61,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | OpenID Connect Discovery 1.0 | `GET /.well-known/openid-configuration`; OP metadata overlaps RFC 8414 fields (`grant_types_supported`, revoke/introspect/PAR, PKCE, JAR) |
 | RFC 8176 Authentication Method Reference | `amr` on ID Tokens from `ResourceOwnerAuthenticator`; registry helpers in `internal/oauth2/amr.go`; optional client `required_amr` policy |
 | RFC 10070 Assertion aud | Client-auth JWT `aud` must be sole AS issuer; grants may use issuer or token endpoint; `typ=client-authentication+jwt` accepted (missing typ allowed) |
+| RFC 8252 OAuth for Native Apps | `application_type=native` (public); private-use / loopback / claimed-HTTPS redirect registration; loopback any-port match; PKCE + S256 required |
 
 ## JWT Best Current Practices (RFC 8725)
 
@@ -82,17 +83,18 @@ Aligned with [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) (OAuth 2.0 
 | Authorization code + PKCE (public clients) | Required (`code_challenge`); S256 preferred (RFC 7636) |
 | No implicit grant (`response_type=token`) | Not implemented; metadata advertises `code` only |
 | No resource owner password grant | Not implemented; rejected as `unsupported_grant_type` |
-| Exact redirect URI matching | Required |
+| Exact redirect URI matching | Required (loopback any-port exception per RFC 8252 §7.3) |
 | Refresh token rotation | On every refresh |
 | Sender-constrained access tokens | DPoP (`cnf.jkt`) and mTLS certificate-bound tokens (`cnf.x5t#S256`, RFC 8705) |
 | Confidential client authentication | `client_secret_basic` / `client_secret_post`; secrets hashed at rest; constant-time compare |
+| Native apps (RFC 8252) | Public + PKCE (S256); private-use / loopback / claimed-HTTPS redirects; no embedded-webview guidance for clients |
 
 ### Threat model (authorization server)
 
 | Threat | Mitigations |
 |--------|-------------|
 | Authorization code interception / injection | Short-lived single-use codes; PKCE for public clients; replay revokes previously issued tokens for that code |
-| Redirect URI manipulation | Exact string match against registered URIs; no wildcards |
+| Redirect URI manipulation | Exact string match against registered URIs; no wildcards (loopback port may vary) |
 | Refresh token theft / reuse | Rotate on use; store hashes only |
 | Client impersonation | Confidential clients require secret; public clients cannot use client credentials |
 | Token leakage via logs / caches | Opaque tokens hashed at rest; token responses use `Cache-Control: no-store` |
@@ -102,10 +104,18 @@ Aligned with [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) (OAuth 2.0 
 
 - Terminate TLS at the edge; never expose `/token`, `/revoke`, or `/introspect` over cleartext in production.
 - Register only HTTPS redirect URIs (except local development loopbacks).
-- Prefer `S256` PKCE; treat `plain` as legacy interoperability only.
+- Prefer `S256` PKCE; treat `plain` as legacy interoperability only. Clients with `application_type` `native` or `web` require S256.
 - Keep client secrets out of source control; the example JSON is for demos.
 - Rotate signing keys via `jwa.KeySet` and publish the full set at `jwks_uri` during grace periods.
 - Prefer DPoP- or mTLS-bound access tokens for sender constraint. Short TTL and audience restriction still apply for unbound bearer tokens.
+
+### Native apps (RFC 8252)
+
+- Register native clients as `type=public` with `application_type=native`.
+- Supported redirect URI shapes at registration: reverse-DNS private-use schemes (`com.example.app:/…`), loopback `http://127.0.0.1` / `http://[::1]` (any port at authorize time), or claimed HTTPS app links.
+- Prefer loopback IP literals over `localhost` when registering desktop loopback redirects.
+- Native apps MUST use an external user-agent (system browser / OS browser tab); embedded webviews are an anti-pattern and are not an AS feature—reject them in client integration reviews.
+- PKCE with `S256` is required for native clients.
 
 ### Additional controls already in place
 

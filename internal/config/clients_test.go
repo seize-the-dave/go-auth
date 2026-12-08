@@ -88,6 +88,78 @@ func TestLoadClientStoreValidation(t *testing.T) {
 	}
 }
 
+func TestLoadClientStoreNativeApplication(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "clients.json")
+	err := os.WriteFile(path, []byte(`{
+  "clients": [{
+    "client_id": "mobile",
+    "type": "public",
+    "application_type": "native",
+    "redirect_uris": ["com.example.app:/oauth2redirect", "http://127.0.0.1/cb"],
+    "grant_types": ["authorization_code", "refresh_token"],
+    "scopes": ["openid"]
+  }]
+}`), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := config.LoadClientStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := store.GetClient(context.Background(), "mobile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ApplicationType != oauth2.ApplicationTypeNative {
+		t.Fatalf("application_type %q", c.ApplicationType)
+	}
+	if !c.AllowsRedirectURI("http://127.0.0.1:54321/cb") {
+		t.Fatal("expected loopback port flexibility")
+	}
+}
+
+func TestLoadClientStoreNativeRequiresPublic(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "bad.json")
+	_ = os.WriteFile(path, []byte(`{
+  "clients": [{
+    "client_id": "mobile",
+    "client_secret": "sec",
+    "type": "confidential",
+    "application_type": "native",
+    "redirect_uris": ["com.example.app:/cb"],
+    "grant_types": ["authorization_code"],
+    "scopes": ["openid"]
+  }]
+}`), 0o600)
+	if _, err := config.LoadClientStore(path); err == nil {
+		t.Fatal("expected native+confidential rejection")
+	}
+}
+
+func TestLoadClientStoreNativeRejectsInsecureRedirect(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "bad.json")
+	_ = os.WriteFile(path, []byte(`{
+  "clients": [{
+    "client_id": "mobile",
+    "type": "public",
+    "application_type": "native",
+    "redirect_uris": ["http://example.com/cb"],
+    "grant_types": ["authorization_code"],
+    "scopes": ["openid"]
+  }]
+}`), 0o600)
+	if _, err := config.LoadClientStore(path); err == nil {
+		t.Fatal("expected insecure native redirect rejection")
+	}
+}
+
 func TestLoadClientStoreRequiredAMR(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

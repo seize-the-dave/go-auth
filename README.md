@@ -1,4 +1,4 @@
-# go-auth
+# Turnstile
 
 RFC 6749 OAuth 2.0 authorization server in Go.
 

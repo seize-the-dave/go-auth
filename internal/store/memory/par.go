@@ -25,6 +25,7 @@ func (s *PARStore) SavePAR(_ context.Context, requestURI string, rec *oauth2.Pus
 	defer s.mu.Unlock()
 	cp := *rec
 	cp.Resources = append([]string(nil), rec.Resources...)
+	cp.AuthorizationDetails = oauth2.CloneAuthorizationDetails(rec.AuthorizationDetails)
 	s.recs[requestURI] = &cp
 	return nil
 }
@@ -43,5 +44,6 @@ func (s *PARStore) ConsumePAR(_ context.Context, requestURI string) (*oauth2.Pus
 	}
 	cp := *rec
 	cp.Resources = append([]string(nil), rec.Resources...)
+	cp.AuthorizationDetails = oauth2.CloneAuthorizationDetails(rec.AuthorizationDetails)
 	return &cp, nil
 }

@@ -72,6 +72,8 @@ type Client struct {
 	JWKS *jwk.Set
 	// RequestObjectSigningAlgs lists allowed algs for JAR; empty allows RS*/ES*.
 	RequestObjectSigningAlgs []string
+	// AuthorizationDetailTypes lists allowed RAR type values (RFC 9396); empty allows any.
+	AuthorizationDetailTypes []string
 }
 
 // UsesJWTAccessTokens reports whether the client should receive RFC 9068 JWT access tokens.
@@ -115,6 +117,8 @@ type AuthorizationCode struct {
 	ExpiresAt     time.Time
 	// PKCE (RFC 7636); nil when authorization request omitted code_challenge.
 	PKCE *PKCE
+	// AuthorizationDetails are RFC 9396 rich authorization details.
+	AuthorizationDetails []AuthorizationDetail
 }
 
 // AccessToken record stored server-side; plain token is returned once to the client.
@@ -131,6 +135,8 @@ type AccessToken struct {
 	ConfirmationJKT string
 	// ConfirmationX5TS256 is the certificate thumbprint for mTLS-bound tokens (RFC 8705).
 	ConfirmationX5TS256 string
+	// AuthorizationDetails are RFC 9396 rich authorization details.
+	AuthorizationDetails []AuthorizationDetail
 }
 
 // RefreshToken record for refresh grant (RFC 6749 section 6).
@@ -146,6 +152,8 @@ type RefreshToken struct {
 	ConfirmationJKT string
 	// ConfirmationX5TS256 binds refresh tokens to an mTLS client certificate (RFC 8705 §4).
 	ConfirmationX5TS256 string
+	// AuthorizationDetails are RFC 9396 rich authorization details.
+	AuthorizationDetails []AuthorizationDetail
 }
 
 // TokenResponse is a successful token endpoint response (RFC 6749 section 5.1).
@@ -159,16 +167,17 @@ type TokenResponse struct {
 
 // AuthorizeRequest holds validated authorization endpoint parameters.
 type AuthorizeRequest struct {
-	ResponseType        ResponseType
-	ClientID            string
-	RedirectURI         string
-	Scope               Scope
-	State               string
-	CodeChallenge       string
-	CodeChallengeMethod string
-	Resources           []string // RFC 8707
-	RequestURI          string   // RFC 9126 PAR / RFC 9101 JAR
-	Request             string   // RFC 9101 JAR request object JWT
+	ResponseType         ResponseType
+	ClientID             string
+	RedirectURI          string
+	Scope                Scope
+	State                string
+	CodeChallenge        string
+	CodeChallengeMethod  string
+	Resources            []string              // RFC 8707
+	RequestURI           string                // RFC 9126 PAR / RFC 9101 JAR
+	Request              string                // RFC 9101 JAR request object JWT
+	AuthorizationDetails []AuthorizationDetail // RFC 9396
 }
 
 // AuthorizeResult is returned after successful resource owner authorization.
@@ -214,6 +223,8 @@ type IntrospectionResult struct {
 	Iat       int64
 	// Confirmation is RFC 7800 cnf (e.g. jkt for DPoP-bound tokens).
 	Confirmation *jwt.Confirmation
+	// AuthorizationDetails are RFC 9396 rich authorization details.
+	AuthorizationDetails []AuthorizationDetail
 }
 
 // TokenRequest holds token endpoint parameters after parsing.
@@ -232,4 +243,6 @@ type TokenRequest struct {
 	DPoP *DPoPProof
 	// ClientCertificate is the TLS client cert from the token request connection (RFC 8705).
 	ClientCertificate *x509.Certificate
+	// AuthorizationDetails may refine access on token requests that support it (RFC 9396).
+	AuthorizationDetails []AuthorizationDetail
 }

@@ -90,6 +90,17 @@ func ExpandRequestObject(requestJWT string, client *Client, issuer string, now t
 	if resources, ok := claimStringSlice(claims, "resource"); ok {
 		out.Resources = resources
 	}
+	if raw, ok := claims["authorization_details"]; ok && raw != nil {
+		b, err := json.Marshal(raw)
+		if err != nil {
+			return AuthorizeRequest{}, NewError(ErrInvalidAuthorizationDetails, "invalid authorization_details in request object")
+		}
+		details, err := ParseAuthorizationDetails(string(b))
+		if err != nil {
+			return AuthorizeRequest{}, err
+		}
+		out.AuthorizationDetails = details
+	}
 	return out, nil
 }
 

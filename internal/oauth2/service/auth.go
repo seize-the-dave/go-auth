@@ -101,6 +101,11 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		recordSpanError(span, err)
 		return nil, err
 	}
+	if !client.AllowsAuthorizationDetails(req.AuthorizationDetails) {
+		err := oauth2.NewError(oauth2.ErrInvalidAuthorizationDetails, "authorization_details type not allowed for client")
+		recordSpanError(span, err)
+		return nil, err
+	}
 
 	pkce, err := oauth2.ParsePKCERequest(req.CodeChallenge, req.CodeChallengeMethod)
 	if err != nil {
@@ -137,14 +142,15 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 
 	now := s.Clock.Now()
 	rec := &oauth2.AuthorizationCode{
-		Code:          code,
-		ClientID:      client.ID,
-		RedirectURI:   req.RedirectURI,
-		Scope:         scope,
-		ResourceOwner: owner,
-		Resources:     resources,
-		ExpiresAt:     now.Add(s.Config.AuthorizationCodeTTL),
-		PKCE:          pkce,
+		Code:                 code,
+		ClientID:             client.ID,
+		RedirectURI:          req.RedirectURI,
+		Scope:                scope,
+		ResourceOwner:        owner,
+		Resources:            resources,
+		ExpiresAt:            now.Add(s.Config.AuthorizationCodeTTL),
+		PKCE:                 pkce,
+		AuthorizationDetails: oauth2.CloneAuthorizationDetails(req.AuthorizationDetails),
 	}
 	if err := s.Codes.SaveCode(ctx, code, rec); err != nil {
 		recordSpanError(span, err)
@@ -186,14 +192,15 @@ func (s *AuthorizeService) expandRequestURI(ctx context.Context, req oauth2.Auth
 		return oauth2.AuthorizeRequest{}, oauth2.NewError(oauth2.ErrInvalidRequest, "request_uri client mismatch")
 	}
 	return oauth2.AuthorizeRequest{
-		ResponseType:        rec.ResponseType,
-		ClientID:            rec.ClientID,
-		RedirectURI:         rec.RedirectURI,
-		Scope:               rec.Scope,
-		State:               rec.State,
-		CodeChallenge:       rec.CodeChallenge,
-		CodeChallengeMethod: rec.CodeChallengeMethod,
-		Resources:           append([]string(nil), rec.Resources...),
+		ResponseType:         rec.ResponseType,
+		ClientID:             rec.ClientID,
+		RedirectURI:          rec.RedirectURI,
+		Scope:                rec.Scope,
+		State:                rec.State,
+		CodeChallenge:        rec.CodeChallenge,
+		CodeChallengeMethod:  rec.CodeChallengeMethod,
+		Resources:            append([]string(nil), rec.Resources...),
+		AuthorizationDetails: oauth2.CloneAuthorizationDetails(rec.AuthorizationDetails),
 	}, nil
 }
 

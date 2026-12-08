@@ -268,16 +268,17 @@ func introspectionFromAccess(rec *oauth2.AccessToken) oauth2.IntrospectionResult
 		cnf = &jwt.Confirmation{X5TSHA256: rec.ConfirmationX5TS256}
 	}
 	return oauth2.IntrospectionResult{
-		Active:       true,
-		Scope:        rec.Scope.String(),
-		ClientID:     rec.ClientID,
-		Username:     rec.ResourceOwner,
-		Sub:          rec.ResourceOwner,
-		Aud:          append([]string(nil), rec.Resources...),
-		TokenType:    tokenType,
-		Exp:          rec.ExpiresAt.Unix(),
-		Iat:          rec.IssuedAt.Unix(),
-		Confirmation: cnf,
+		Active:               true,
+		Scope:                rec.Scope.String(),
+		ClientID:             rec.ClientID,
+		Username:             rec.ResourceOwner,
+		Sub:                  rec.ResourceOwner,
+		Aud:                  append([]string(nil), rec.Resources...),
+		TokenType:            tokenType,
+		Exp:                  rec.ExpiresAt.Unix(),
+		Iat:                  rec.IssuedAt.Unix(),
+		Confirmation:         cnf,
+		AuthorizationDetails: oauth2.CloneAuthorizationDetails(rec.AuthorizationDetails),
 	}
 }
 
@@ -290,15 +291,16 @@ func introspectionFromRefresh(rec *oauth2.RefreshToken) oauth2.IntrospectionResu
 		cnf = &jwt.Confirmation{X5TSHA256: rec.ConfirmationX5TS256}
 	}
 	return oauth2.IntrospectionResult{
-		Active:       true,
-		Scope:        rec.Scope.String(),
-		ClientID:     rec.ClientID,
-		Username:     rec.ResourceOwner,
-		Sub:          rec.ResourceOwner,
-		TokenType:    "refresh_token",
-		Exp:          rec.ExpiresAt.Unix(),
-		Iat:          rec.IssuedAt.Unix(),
-		Confirmation: cnf,
+		Active:               true,
+		Scope:                rec.Scope.String(),
+		ClientID:             rec.ClientID,
+		Username:             rec.ResourceOwner,
+		Sub:                  rec.ResourceOwner,
+		TokenType:            "refresh_token",
+		Exp:                  rec.ExpiresAt.Unix(),
+		Iat:                  rec.IssuedAt.Unix(),
+		Confirmation:         cnf,
+		AuthorizationDetails: oauth2.CloneAuthorizationDetails(rec.AuthorizationDetails),
 	}
 }
 

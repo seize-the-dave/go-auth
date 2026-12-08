@@ -88,6 +88,14 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		RequestURI:          params.Get("request_uri"),
 		Request:             params.Get("request"),
 	}
+	if raw := params.Get("authorization_details"); raw != "" {
+		details, errDetails := oauth2.ParseAuthorizationDetails(raw)
+		if errDetails != nil {
+			s.writeAuthorizeError(w, r, &req, oauth2.AsOAuthError(errDetails))
+			return
+		}
+		req.AuthorizationDetails = details
+	}
 
 	result, err := s.Authorize.Authorize(r.Context(), req)
 	if err != nil {
@@ -126,6 +134,14 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		CodeVerifier: params.Get("code_verifier"),
 		DeviceCode:   params.Get("device_code"),
 		Resources:    params["resource"],
+	}
+	if raw := params.Get("authorization_details"); raw != "" {
+		details, errDetails := oauth2.ParseAuthorizationDetails(raw)
+		if errDetails != nil {
+			writeTokenError(w, errDetails, false)
+			return
+		}
+		req.AuthorizationDetails = details
 	}
 	if proofHdr := r.Header.Get(oauth2.HeaderDPoP); proofHdr != "" {
 		proof, errProof := oauth2.ValidateDPoPProof(proofHdr, oauth2.DPoPValidateOptions{

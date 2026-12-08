@@ -36,6 +36,7 @@ type ClientEntry struct {
 	TLSClientAuthSANEmail           string   `json:"tls_client_auth_san_email,omitempty"`
 	TLSClientCertificateThumbprints []string `json:"tls_client_certificate_thumbprints,omitempty"`
 	TLSCertificateBoundAccessTokens bool     `json:"tls_client_certificate_bound_access_tokens,omitempty"`
+	AuthorizationDetailTypes        []string `json:"authorization_details_types,omitempty"`
 }
 
 // LoadClientStore reads a JSON clients file into an in-memory ClientStore.
@@ -127,6 +128,7 @@ func (e *ClientEntry) toClient() (*oauth2.Client, error) {
 		TLSClientAuthSANEmail:           e.TLSClientAuthSANEmail,
 		TLSClientCertificateThumbprints: append([]string(nil), e.TLSClientCertificateThumbprints...),
 		TLSCertificateBoundAccessTokens: e.TLSCertificateBoundAccessTokens,
+		AuthorizationDetailTypes:        append([]string(nil), e.AuthorizationDetailTypes...),
 	}, nil
 }
 

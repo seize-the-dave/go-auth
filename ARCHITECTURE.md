@@ -45,6 +45,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 8725 JWT BCP | Explicit alg allowlists; `alg=none` rejected by default; prefer `iss`/`aud`/`exp` checks; `typ` discrimination for access vs introspection JWTs |
 | RFC 7638 JWK Thumbprint | `jwk.Key.ThumbprintSHA256` over required members only (RSA/EC/oct) |
 | RFC 9278 JWK Thumbprint URI | `urn:ietf:params:oauth:jwk-thumbprint:sha-256:…` via `ThumbprintURI` / `ParseThumbprintURI` |
+| RFC 7800 JWT `cnf` | `jwt.Confirmation` (`jkt`/`jwk`/`kid`/`jku`/`x5t#S256`) for PoP-bound tokens (DPoP/mTLS follow-ups) |
 
 ## JWT Best Current Practices (RFC 8725)
 

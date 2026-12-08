@@ -18,14 +18,15 @@ const (
 
 // Claims is a JWT claims set (RFC 7519 section 4) with registered and private claims.
 type Claims struct {
-	Issuer    string         `json:"iss,omitempty"`
-	Subject   string         `json:"sub,omitempty"`
-	Audience  Audience       `json:"aud,omitempty"`
-	ExpiresAt *NumericDate   `json:"exp,omitempty"`
-	NotBefore *NumericDate   `json:"nbf,omitempty"`
-	IssuedAt  *NumericDate   `json:"iat,omitempty"`
-	ID        string         `json:"jti,omitempty"`
-	Private   map[string]any `json:"-"`
+	Issuer       string         `json:"iss,omitempty"`
+	Subject      string         `json:"sub,omitempty"`
+	Audience     Audience       `json:"aud,omitempty"`
+	ExpiresAt    *NumericDate   `json:"exp,omitempty"`
+	NotBefore    *NumericDate   `json:"nbf,omitempty"`
+	IssuedAt     *NumericDate   `json:"iat,omitempty"`
+	ID           string         `json:"jti,omitempty"`
+	Confirmation *Confirmation  `json:"cnf,omitempty"`
+	Private      map[string]any `json:"-"`
 }
 
 // MarshalJSON encodes registered and private claims into one JSON object.
@@ -51,6 +52,9 @@ func (c Claims) MarshalJSON() ([]byte, error) {
 	}
 	if c.ID != "" {
 		m[ClaimID] = c.ID
+	}
+	if c.Confirmation != nil && !c.Confirmation.Empty() {
+		m[ClaimConfirmation] = c.Confirmation
 	}
 	for k, v := range c.Private {
 		if isRegisteredClaim(k) {
@@ -104,6 +108,12 @@ func (c *Claims) UnmarshalJSON(data []byte) error {
 			if err := json.Unmarshal(raw, &out.ID); err != nil {
 				return fmt.Errorf("jwt: jti: %w", err)
 			}
+		case ClaimConfirmation:
+			var cnf Confirmation
+			if err := json.Unmarshal(raw, &cnf); err != nil {
+				return fmt.Errorf("jwt: cnf: %w", err)
+			}
+			out.Confirmation = &cnf
 		default:
 			var v any
 			if err := json.Unmarshal(raw, &v); err != nil {
@@ -121,7 +131,7 @@ func (c *Claims) UnmarshalJSON(data []byte) error {
 
 func isRegisteredClaim(name string) bool {
 	switch name {
-	case ClaimIssuer, ClaimSubject, ClaimAudience, ClaimExpiresAt, ClaimNotBefore, ClaimIssuedAt, ClaimID:
+	case ClaimIssuer, ClaimSubject, ClaimAudience, ClaimExpiresAt, ClaimNotBefore, ClaimIssuedAt, ClaimID, ClaimConfirmation:
 		return true
 	default:
 		return false

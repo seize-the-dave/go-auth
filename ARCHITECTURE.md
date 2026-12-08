@@ -38,6 +38,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 7518 JSON Web Algorithms (JWA) | `internal/jwa` RS256/ES256 (and RS*/ES* family), keygen, `KeySet` rotation hooks |
 | RFC 7517 JSON Web Key (JWK) | `internal/jwk` + `GET /.well-known/jwks.json`; `jwks_uri` in RFC 8414 metadata |
 | RFC 9207 AS issuer identification | `iss` on authorize success/error redirects; metadata `authorization_response_iss_parameter_supported` |
+| RFC 9068 JWT access tokens | Per-client `access_token_format=jwt`; `typ=at+jwt` via `jwa.KeySet`; claims `iss`/`sub`/`aud`/`exp`/`iat`/`client_id`/`scope`/`jti` |
 
 ## Security
 

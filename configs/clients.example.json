@@ -10,7 +10,9 @@
         "client_credentials",
         "refresh_token"
       ],
-      "scopes": ["openid", "profile"]
+      "scopes": ["openid", "profile"],
+      "access_token_format": "jwt",
+      "access_token_audiences": ["https://api.example.com"]
     },
     {
       "client_id": "tv-device",

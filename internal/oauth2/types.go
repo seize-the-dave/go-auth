@@ -27,6 +27,14 @@ const (
 	ClientPublic       ClientType = "public"
 )
 
+// AccessTokenFormat selects opaque vs JWT access tokens (RFC 9068).
+type AccessTokenFormat string
+
+const (
+	AccessTokenFormatOpaque AccessTokenFormat = "opaque"
+	AccessTokenFormatJWT    AccessTokenFormat = "jwt"
+)
+
 // Client represents a registered OAuth 2.0 client (RFC 6749 section 2).
 type Client struct {
 	ID           string
@@ -35,6 +43,16 @@ type Client struct {
 	RedirectURIs []string
 	GrantTypes   []GrantType
 	Scopes       Scope
+	// AccessTokenFormat defaults to opaque when empty.
+	AccessTokenFormat AccessTokenFormat
+	// AccessTokenAudiences are JWT "aud" values when AccessTokenFormat is jwt.
+	// When empty, the authorization server issuer is used as the audience.
+	AccessTokenAudiences []string
+}
+
+// UsesJWTAccessTokens reports whether the client should receive RFC 9068 JWT access tokens.
+func (c *Client) UsesJWTAccessTokens() bool {
+	return c != nil && c.AccessTokenFormat == AccessTokenFormatJWT
 }
 
 // AllowsGrant returns true if the client is registered for the grant type.
@@ -64,12 +82,12 @@ func (c *Client) AllowsScope(requested Scope) bool {
 
 // AuthorizationCode is a short-lived, single-use authorization code (RFC 6749 section 4.1).
 type AuthorizationCode struct {
-	Code         string
-	ClientID     string
-	RedirectURI  string
-	Scope        Scope
+	Code          string
+	ClientID      string
+	RedirectURI   string
+	Scope         Scope
 	ResourceOwner string
-	ExpiresAt    time.Time
+	ExpiresAt     time.Time
 	// PKCE (RFC 7636); nil when authorization request omitted code_challenge.
 	PKCE *PKCE
 }
@@ -106,13 +124,13 @@ type TokenResponse struct {
 
 // AuthorizeRequest holds validated authorization endpoint parameters.
 type AuthorizeRequest struct {
-	ResponseType         ResponseType
-	ClientID             string
-	RedirectURI          string
-	Scope                Scope
-	State                string
-	CodeChallenge        string
-	CodeChallengeMethod  string
+	ResponseType        ResponseType
+	ClientID            string
+	RedirectURI         string
+	Scope               Scope
+	State               string
+	CodeChallenge       string
+	CodeChallengeMethod string
 }
 
 // AuthorizeResult is returned after successful resource owner authorization.

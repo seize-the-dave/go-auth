@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"go-auth/internal/config"
+	"go-auth/internal/jwt"
 	"go-auth/internal/oauth2"
 	"go-auth/internal/oauth2/service"
 	oauthhttp "go-auth/internal/oauth2/transport/http"
@@ -86,6 +87,15 @@ func main() {
 		Clock:      clock,
 		Config:     cfg,
 		Instrument: inst,
+		Issuer:     *issuer,
+		AccessJWT:  oauth2.KeySetAccessTokenSigner{Keys: keySet},
+		JWTAccess: &oauth2.KeySetJWTVerifier{
+			Keys: keySet,
+			Validate: jwt.ValidateOptions{
+				ExpectedIssuer:    *issuer,
+				RequireExpiration: true,
+			},
+		},
 	}
 	deviceSvc := &service.DeviceService{
 		Clients:    clientStore,

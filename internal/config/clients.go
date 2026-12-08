@@ -18,13 +18,15 @@ type ClientsFile struct {
 
 // ClientEntry is one OAuth client in a clients file.
 type ClientEntry struct {
-	ClientID      string   `json:"client_id"`
-	ClientSecret  string   `json:"client_secret,omitempty"`
-	Type          string   `json:"type"`
-	RedirectURIs  []string `json:"redirect_uris"`
-	GrantTypes    []string `json:"grant_types"`
-	Scopes        []string `json:"scopes"`
-	ScopesString  string   `json:"scopes_string,omitempty"` // alternative: space-delimited
+	ClientID             string   `json:"client_id"`
+	ClientSecret         string   `json:"client_secret,omitempty"`
+	Type                 string   `json:"type"`
+	RedirectURIs         []string `json:"redirect_uris"`
+	GrantTypes           []string `json:"grant_types"`
+	Scopes               []string `json:"scopes"`
+	ScopesString         string   `json:"scopes_string,omitempty"` // alternative: space-delimited
+	AccessTokenFormat    string   `json:"access_token_format,omitempty"`
+	AccessTokenAudiences []string `json:"access_token_audiences,omitempty"`
 }
 
 // LoadClientStore reads a JSON clients file into an in-memory ClientStore.
@@ -87,14 +89,31 @@ func (e *ClientEntry) toClient() (*oauth2.Client, error) {
 			return nil, fmt.Errorf("public clients must not have client_secret")
 		}
 	}
+	format, err := parseAccessTokenFormat(e.AccessTokenFormat)
+	if err != nil {
+		return nil, err
+	}
 	return &oauth2.Client{
-		ID:           e.ClientID,
-		SecretHash:   secretHash,
-		Type:         ctype,
-		RedirectURIs: append([]string(nil), e.RedirectURIs...),
-		GrantTypes:   grants,
-		Scopes:       scope,
+		ID:                   e.ClientID,
+		SecretHash:           secretHash,
+		Type:                 ctype,
+		RedirectURIs:         append([]string(nil), e.RedirectURIs...),
+		GrantTypes:           grants,
+		Scopes:               scope,
+		AccessTokenFormat:    format,
+		AccessTokenAudiences: append([]string(nil), e.AccessTokenAudiences...),
 	}, nil
+}
+
+func parseAccessTokenFormat(s string) (oauth2.AccessTokenFormat, error) {
+	switch strings.TrimSpace(s) {
+	case "", string(oauth2.AccessTokenFormatOpaque):
+		return oauth2.AccessTokenFormatOpaque, nil
+	case string(oauth2.AccessTokenFormatJWT):
+		return oauth2.AccessTokenFormatJWT, nil
+	default:
+		return "", fmt.Errorf("invalid access_token_format %q", s)
+	}
 }
 
 func parseClientType(s string) (oauth2.ClientType, error) {

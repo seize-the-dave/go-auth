@@ -112,7 +112,10 @@ func (s *DeviceService) VerifyUserCode(ctx context.Context, userCode string) err
 		recordSpanError(span, err)
 		return err
 	}
-	authResult, err := s.Auth.Authenticate(ctx, rec.ClientID, rec.Scope, "")
+	authResult, err := s.Auth.Authenticate(ctx, oauth2.AuthenticationRequest{
+		ClientID: rec.ClientID,
+		Scope:    rec.Scope,
+	})
 	if err != nil {
 		recordSpanError(span, err)
 		return fmt.Errorf("authenticate: %w", err)

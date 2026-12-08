@@ -3,6 +3,7 @@ package oauth2
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"go-auth/internal/jwa"
@@ -61,7 +62,8 @@ func (v *KeySetJWTVerifier) Verify(token string) (*jwt.Token, error) {
 
 // BuildAccessTokenClaims constructs RFC 9068 JWT access token claims.
 // resources (RFC 8707) become the audience when non-empty; otherwise client audiences or issuer.
-func BuildAccessTokenClaims(issuer string, client *Client, scope Scope, subject string, resources []string, now time.Time, expires time.Time, jti string) jwt.Claims {
+// auth carries optional RFC 9470 authentication event claims (auth_time / acr).
+func BuildAccessTokenClaims(issuer string, client *Client, scope Scope, subject string, resources []string, now time.Time, expires time.Time, jti string, auth AuthEvent) jwt.Claims {
 	aud := append([]string(nil), resources...)
 	if len(aud) == 0 {
 		aud = append([]string(nil), client.AccessTokenAudiences...)
@@ -73,6 +75,16 @@ func BuildAccessTokenClaims(issuer string, client *Client, scope Scope, subject 
 	if sub == "" {
 		sub = client.ID
 	}
+	private := map[string]any{
+		"client_id": client.ID,
+		"scope":     scope.String(),
+	}
+	if !auth.AuthTime.IsZero() {
+		private["auth_time"] = auth.AuthTime.UTC().Unix()
+	}
+	if acr := strings.TrimSpace(auth.ACR); acr != "" {
+		private["acr"] = acr
+	}
 	return jwt.Claims{
 		Issuer:    issuer,
 		Subject:   sub,
@@ -80,9 +92,6 @@ func BuildAccessTokenClaims(issuer string, client *Client, scope Scope, subject 
 		ExpiresAt: jwt.NewNumericDate(expires),
 		IssuedAt:  jwt.NewNumericDate(now),
 		ID:        jti,
-		Private: map[string]any{
-			"client_id": client.ID,
-			"scope":     scope.String(),
-		},
+		Private:   private,
 	}
 }

@@ -77,6 +77,12 @@ Authorize with `scope` including `openid` (optional `nonce`). The authorization-
 
 ID Tokens include `amr` when the authenticator reports authentication methods ([RFC 8176](https://www.rfc-editor.org/rfc/rfc8176.html)). The in-memory demo authenticator maps to `pwd` (password). Custom authenticators should return registry values such as `otp`, `mfa`, `hwk`, or `sms`. Clients may set `required_amr` to refuse weaker methods at `/authorize`.
 
+### Step-up authentication (RFC 9470)
+
+Authorize with `acr_values` (space-delimited preference list) and/or `max_age` (seconds). Successful responses put `acr` and `auth_time` on the ID Token, JWT access tokens, and introspection. If the authenticator cannot meet the request, `/authorize` redirects with `error=unmet_authentication_requirements`.
+
+Resource servers can emit challenges via [`pkg/oauth2/bearer.StepUpChallenge`](pkg/oauth2/bearer) (`error=insufficient_user_authentication` plus `acr_values` / `max_age`). Metadata advertises `acr_values_supported`.
+
 ### Token exchange (RFC 8693)
 
 `POST /token` with `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, `subject_token`, and `subject_token_type`. Optional `actor_token` / `actor_token_type` for delegation (`act` on issued JWT / introspection). Supports exchanging this AS's access or refresh tokens (and JWTs when a verifier is configured). Successful responses include `issued_token_type`.

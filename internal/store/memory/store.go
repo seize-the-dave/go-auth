@@ -3,6 +3,7 @@ package memory
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 
@@ -279,6 +280,10 @@ func introspectionFromAccess(rec *oauth2.AccessToken) oauth2.IntrospectionResult
 		Iat:                  rec.IssuedAt.Unix(),
 		Confirmation:         cnf,
 		AuthorizationDetails: oauth2.CloneAuthorizationDetails(rec.AuthorizationDetails),
+		ACR:                  rec.ACR,
+	}
+	if !rec.AuthTime.IsZero() {
+		res.AuthTime = rec.AuthTime.Unix()
 	}
 	if rec.ActorSubject != "" {
 		res.Act = map[string]any{"sub": rec.ActorSubject}
@@ -294,7 +299,7 @@ func introspectionFromRefresh(rec *oauth2.RefreshToken) oauth2.IntrospectionResu
 	case rec.ConfirmationX5TS256 != "":
 		cnf = &jwt.Confirmation{X5TSHA256: rec.ConfirmationX5TS256}
 	}
-	return oauth2.IntrospectionResult{
+	res := oauth2.IntrospectionResult{
 		Active:               true,
 		Scope:                rec.Scope.String(),
 		ClientID:             rec.ClientID,
@@ -305,7 +310,12 @@ func introspectionFromRefresh(rec *oauth2.RefreshToken) oauth2.IntrospectionResu
 		Iat:                  rec.IssuedAt.Unix(),
 		Confirmation:         cnf,
 		AuthorizationDetails: oauth2.CloneAuthorizationDetails(rec.AuthorizationDetails),
+		ACR:                  rec.ACR,
 	}
+	if !rec.AuthTime.IsZero() {
+		res.AuthTime = rec.AuthTime.Unix()
+	}
+	return res
 }
 
 // MarkCodeIssued implements oauth2.TokenStore.
@@ -330,14 +340,17 @@ func (s *TokenStore) GetCodeIssue(_ context.Context, codePlain string) (*oauth2.
 
 // FixedAuthenticator grants access for a fixed resource owner (demo / tests).
 // When AMR is empty, authentication is reported as password-based (RFC 8176 "pwd").
+// When ACR is empty and acr_values are requested, the first requested value is used (demo step-up).
 type FixedAuthenticator struct {
-	Owner string
-	Deny  bool
-	AMR   []string
+	Owner    string
+	Deny     bool
+	AMR      []string
+	ACR      string
+	AuthTime time.Time // optional; zero means "just authenticated"
 }
 
 // Authenticate implements oauth2.ResourceOwnerAuthenticator.
-func (a FixedAuthenticator) Authenticate(_ context.Context, _ string, _ oauth2.Scope, _ string) (oauth2.AuthenticationResult, error) {
+func (a FixedAuthenticator) Authenticate(_ context.Context, req oauth2.AuthenticationRequest) (oauth2.AuthenticationResult, error) {
 	if a.Deny {
 		return oauth2.AuthenticationResult{Denied: true}, nil
 	}
@@ -349,5 +362,16 @@ func (a FixedAuthenticator) Authenticate(_ context.Context, _ string, _ oauth2.S
 	if len(amr) == 0 {
 		amr = []string{oauth2.AMRPassword}
 	}
-	return oauth2.AuthenticationResult{Subject: owner, AMR: amr}, nil
+	acr := strings.TrimSpace(a.ACR)
+	if acr == "" && len(req.ACRValues) > 0 {
+		acr = req.ACRValues[0]
+	} else if acr == "" {
+		acr = oauth2.ACRBronze
+	}
+	return oauth2.AuthenticationResult{
+		Subject:  owner,
+		AMR:      amr,
+		ACR:      acr,
+		AuthTime: a.AuthTime,
+	}, nil
 }

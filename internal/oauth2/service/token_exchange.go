@@ -88,7 +88,7 @@ func (s *TokenService) tokenExchange(ctx context.Context, span telemetry.Span, r
 		issueClient = &cloned
 	}
 
-	resp, _, _, err := s.issueTokens(ctx, issueClient, scope, subject.Subject, resources, false, req.DPoP, req.ClientCertificate, nil, actorSubject)
+	resp, _, _, err := s.issueTokens(ctx, issueClient, scope, subject.Subject, resources, false, req.DPoP, req.ClientCertificate, nil, actorSubject, oauth2.AuthEvent{})
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,6 +75,22 @@ func TestValidatorOpaqueTokenAndChallenge(t *testing.T) {
 	})).ServeHTTP(rr, req)
 	if rr.Code != http.StatusNoContent {
 		t.Fatalf("status %d", rr.Code)
+	}
+}
+
+func TestStepUpChallengeWWWAuthenticate(t *testing.T) {
+	t.Parallel()
+	maxAge := 5
+	ch := bearer.StepUpChallenge("api", "A different authentication level is required", "myACR", &maxAge)
+	wa := ch.WWWAuthenticate()
+	for _, want := range []string{
+		`error="insufficient_user_authentication"`,
+		`acr_values="myACR"`,
+		`max_age="5"`,
+	} {
+		if !strings.Contains(wa, want) {
+			t.Fatalf("WWW-Authenticate %q missing %q", wa, want)
+		}
 	}
 }
 

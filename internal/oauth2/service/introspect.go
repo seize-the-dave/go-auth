@@ -97,10 +97,36 @@ func introspectionFromJWT(tok *jwt.Token) oauth2.IntrospectionResult {
 	if cid, ok := stringClaim(c.Private, "client_id"); ok {
 		res.ClientID = cid
 	}
+	if acr, ok := stringClaim(c.Private, "acr"); ok {
+		res.ACR = acr
+	}
+	if authTime, ok := int64Claim(c.Private, "auth_time"); ok {
+		res.AuthTime = authTime
+	}
 	if len(c.Audience) > 0 {
 		res.Aud = append([]string(nil), c.Audience...)
 	}
 	return res
+}
+
+func int64Claim(private map[string]any, name string) (int64, bool) {
+	if private == nil {
+		return 0, false
+	}
+	v, ok := private[name]
+	if !ok {
+		return 0, false
+	}
+	switch n := v.(type) {
+	case float64:
+		return int64(n), true
+	case int64:
+		return n, true
+	case int:
+		return int64(n), true
+	default:
+		return 0, false
+	}
 }
 
 func stringClaim(private map[string]any, name string) (string, bool) {

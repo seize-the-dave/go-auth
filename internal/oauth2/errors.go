@@ -55,7 +55,7 @@ func (e *Error) HTTPStatus() int {
 		return http.StatusBadRequest
 	case ErrInvalidRequest, ErrUnsupportedResponseType:
 		return http.StatusBadRequest
-	case ErrAccessDenied, ErrAuthorizationPending, ErrSlowDown, ErrExpiredToken:
+	case ErrAccessDenied, ErrAuthorizationPending, ErrSlowDown, ErrExpiredToken, ErrUnmetAuthenticationRequirements:
 		return http.StatusBadRequest
 	case ErrTemporarilyUnavailable:
 		return http.StatusServiceUnavailable
@@ -78,7 +78,7 @@ func (e *Error) IsRedirectableAuthorizeError() bool {
 	case ErrInvalidRequest:
 		// missing redirect_uri or invalid redirect cannot redirect safely in some cases
 		return e.Description != "redirect_uri is required" && e.Description != "invalid redirect_uri"
-	case ErrAccessDenied, ErrUnsupportedResponseType, ErrInvalidScope, ErrInvalidTarget, ErrServerError, ErrTemporarilyUnavailable:
+	case ErrAccessDenied, ErrUnsupportedResponseType, ErrInvalidScope, ErrInvalidTarget, ErrServerError, ErrTemporarilyUnavailable, ErrUnmetAuthenticationRequirements:
 		return true
 	default:
 		return false

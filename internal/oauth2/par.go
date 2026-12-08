@@ -20,6 +20,9 @@ type PushedAuthorizationRequest struct {
 	Resources            []string
 	AuthorizationDetails []AuthorizationDetail
 	Nonce                string
+	ACRValues            []string
+	MaxAge               int
+	MaxAgeSet            bool
 	ExpiresAt            time.Time
 }
 

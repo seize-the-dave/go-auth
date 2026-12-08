@@ -91,6 +91,14 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		RequestURI:          params.Get("request_uri"),
 		Request:             params.Get("request"),
 		Nonce:               params.Get("nonce"),
+		ACRValues:           oauth2.ParseACRValues(params.Get("acr_values")),
+	}
+	if maxAge, set, errMax := oauth2.ParseMaxAge(params.Get("max_age")); errMax != nil {
+		s.writeAuthorizeError(w, r, &req, oauth2.AsOAuthError(errMax))
+		return
+	} else if set {
+		req.MaxAge = maxAge
+		req.MaxAgeSet = true
 	}
 	if raw := params.Get("authorization_details"); raw != "" {
 		details, errDetails := oauth2.ParseAuthorizationDetails(raw)

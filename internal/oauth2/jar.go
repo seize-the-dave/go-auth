@@ -81,6 +81,27 @@ func ExpandRequestObject(requestJWT string, client *Client, issuer string, now t
 	if v, ok := claimString(claims, "nonce"); ok {
 		out.Nonce = v
 	}
+	if v, ok := claimString(claims, "acr_values"); ok {
+		out.ACRValues = ParseACRValues(v)
+	}
+	if v, ok := claimString(claims, "max_age"); ok {
+		maxAge, set, errMax := ParseMaxAge(v)
+		if errMax != nil {
+			return AuthorizeRequest{}, errMax
+		}
+		if set {
+			out.MaxAge = maxAge
+			out.MaxAgeSet = true
+		}
+	} else if n, ok := claimNumericDate(claims, "max_age"); ok {
+		// JAR may encode max_age as a JSON number.
+		secs := int(n.Unix())
+		if secs < 0 {
+			return AuthorizeRequest{}, NewError(ErrInvalidRequest, "max_age must be a non-negative integer")
+		}
+		out.MaxAge = secs
+		out.MaxAgeSet = true
+	}
 	if v, ok := claimString(claims, "code_challenge"); ok {
 		out.CodeChallenge = v
 	}

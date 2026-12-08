@@ -1,0 +1,7 @@
+.git
+.github
+.cursor
+**/*_test.go
+**/*.md
+docs/
+.agent-transcripts/

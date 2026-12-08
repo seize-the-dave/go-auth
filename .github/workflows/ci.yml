@@ -39,3 +39,6 @@ jobs:
 
       - name: Build
         run: go build ./...
+
+      - name: Build container image
+        run: docker build -t turnstile:demo .

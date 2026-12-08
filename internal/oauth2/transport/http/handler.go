@@ -45,6 +45,8 @@ type Server struct {
 // Handler returns the root HTTP handler.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", handleHealth)
+	mux.HandleFunc("GET /ready", handleReady)
 	mux.Handle("GET /authorize", s.wrap(s.handleAuthorize))
 	mux.Handle("POST /authorize", s.wrap(s.handleAuthorize))
 	mux.Handle("POST /token", s.wrap(s.handleToken))
@@ -78,6 +80,18 @@ func (s *Server) wrap(next http.HandlerFunc) http.Handler {
 			s.Inst.RecordRequestLatency(r.Context(), r.URL.Path, time.Since(start).Seconds())
 		}
 	})
+}
+
+func handleHealth(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte("ok"))
+}
+
+func handleReady(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte("ok"))
 }
 
 func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {

@@ -53,6 +53,25 @@ Loaded from [`configs/clients.example.json`](configs/clients.example.json):
 
 Also included: `tv-device` (device grant) and `native-app` (RFC 8252 public + PKCE).
 
+## Docker demo
+
+Run the authorization server in a container with example clients and signing keys mounted from [`configs/`](configs/). Requires Docker with Compose.
+
+```bash
+docker compose up --build
+```
+
+Then verify:
+
+```bash
+curl -s http://127.0.0.1:8080/health
+curl -s http://127.0.0.1:8080/.well-known/openid-configuration | jq .
+```
+
+The Compose service publishes port `8080`, sets `-issuer http://127.0.0.1:8080`, and uses the same demo client registry as the Quick start.
+
+> **Demo only:** stores are in-memory inside the container. Restarting the container clears authorization codes and tokens. Do not use this layout for production (see [Production](#production)).
+
 ## Configure a deployment
 
 ### Flags and env

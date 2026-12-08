@@ -1,0 +1,17 @@
+services:
+  authserver:
+    build: .
+    image: turnstile:demo
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./configs:/etc/turnstile:ro
+    command:
+      - -addr
+      - :8080
+      - -issuer
+      - http://127.0.0.1:8080
+      - -clients-file
+      - /etc/turnstile/clients.example.json
+      - -keys-file
+      - /etc/turnstile/keys.example.json

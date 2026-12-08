@@ -162,6 +162,7 @@ type AuthorizeRequest struct {
 	CodeChallenge       string
 	CodeChallengeMethod string
 	Resources           []string // RFC 8707
+	RequestURI          string   // RFC 9126 PAR
 }
 
 // AuthorizeResult is returned after successful resource owner authorization.

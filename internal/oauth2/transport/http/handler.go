@@ -25,6 +25,7 @@ type Server struct {
 	Authorize *service.AuthorizeService
 	Token     *service.TokenService
 	Device    *service.DeviceService
+	PAR       *service.PARService
 	// Keys holds AS signing keys for JWKS publication (RFC 7517). Optional.
 	Keys *jwa.KeySet
 	// Issuer is the canonical authorization server URL (RFC 8414). When empty, derived per request.
@@ -49,6 +50,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /device_authorization", s.wrap(s.handleDeviceAuthorization))
 	mux.Handle("GET /device", s.wrap(s.handleDeviceVerification))
 	mux.Handle("POST /device", s.wrap(s.handleDeviceVerification))
+	mux.Handle("POST /par", s.wrap(s.handlePAR))
 
 	h := http.Handler(mux)
 	for i := len(s.Middleware) - 1; i >= 0; i-- {
@@ -83,6 +85,7 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		CodeChallenge:       params.Get("code_challenge"),
 		CodeChallengeMethod: params.Get("code_challenge_method"),
 		Resources:           params["resource"],
+		RequestURI:          params.Get("request_uri"),
 	}
 
 	result, err := s.Authorize.Authorize(r.Context(), req)

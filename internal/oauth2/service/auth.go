@@ -14,6 +14,7 @@ import (
 type AuthorizeService struct {
 	Clients    oauth2.ClientStore
 	Codes      oauth2.CodeStore
+	PAR        oauth2.PARStore
 	Tokens     oauth2.TokenGenerator
 	Auth       oauth2.ResourceOwnerAuthenticator
 	Clock      oauth2.Clock
@@ -27,6 +28,16 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 	ctx, span := tr.Start(ctx, "AuthorizeService.Authorize")
 	defer span.End()
 	span.SetAttributes(attribute.String("client_id", req.ClientID))
+
+	if req.RequestURI != "" {
+		expanded, err := s.expandRequestURI(ctx, req)
+		if err != nil {
+			recordSpanError(span, err)
+			return nil, err
+		}
+		req = expanded
+		span.SetAttributes(attribute.String("client_id", req.ClientID), attribute.Bool("par", true))
+	}
 
 	if req.ResponseType != oauth2.ResponseTypeCode {
 		err := oauth2.NewError(oauth2.ErrUnsupportedResponseType, "only response_type=code is supported")
@@ -126,6 +137,33 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 
 	span.SetStatus(codes.Ok, "")
 	return &oauth2.AuthorizeResult{Code: code, State: req.State}, nil
+}
+
+func (s *AuthorizeService) expandRequestURI(ctx context.Context, req oauth2.AuthorizeRequest) (oauth2.AuthorizeRequest, error) {
+	if s.PAR == nil {
+		return oauth2.AuthorizeRequest{}, oauth2.NewError(oauth2.ErrInvalidRequest, "request_uri is not supported")
+	}
+	// RFC 9126: authorize redirect carries client_id + request_uri (not a full parameter set).
+	if req.RedirectURI != "" || len(req.Scope) > 0 || req.CodeChallenge != "" || req.CodeChallengeMethod != "" || len(req.Resources) > 0 {
+		return oauth2.AuthorizeRequest{}, oauth2.NewError(oauth2.ErrInvalidRequest, "authorization parameters must not be mixed with request_uri")
+	}
+	rec, err := s.PAR.ConsumePAR(ctx, req.RequestURI)
+	if err != nil {
+		return oauth2.AuthorizeRequest{}, err
+	}
+	if req.ClientID != "" && req.ClientID != rec.ClientID {
+		return oauth2.AuthorizeRequest{}, oauth2.NewError(oauth2.ErrInvalidRequest, "request_uri client mismatch")
+	}
+	return oauth2.AuthorizeRequest{
+		ResponseType:        rec.ResponseType,
+		ClientID:            rec.ClientID,
+		RedirectURI:         rec.RedirectURI,
+		Scope:               rec.Scope,
+		State:               rec.State,
+		CodeChallenge:       rec.CodeChallenge,
+		CodeChallengeMethod: rec.CodeChallengeMethod,
+		Resources:           append([]string(nil), rec.Resources...),
+	}, nil
 }
 
 func (s *AuthorizeService) tracer() telemetry.Tracer {

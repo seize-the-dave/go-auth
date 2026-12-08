@@ -13,6 +13,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | JWS | `internal/jws` | RFC 7515 compact sign/verify; HS256/384/512 |
 | JWA | `internal/jwa` | RFC 7518 RS*/ES*, key generation, rotatable `KeySet` (kid/alg → key) |
 | JWK | `internal/jwk` | RFC 7517 public JWK/JWKS representation |
+| JWE | `internal/jwe` | RFC 7516 compact encrypt/decrypt; RSA-OAEP* + AES-GCM |
 | Storage | `internal/store/memory` | In-memory clients, codes, tokens |
 | Observability | `internal/telemetry` | OpenTelemetry traces, metrics, log correlation |
 
@@ -37,6 +38,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 7515 JSON Web Signature (JWS) | `internal/jws` compact sign/verify; `alg=none` rejected by default; JWT introspection path |
 | RFC 7518 JSON Web Algorithms (JWA) | `internal/jwa` RS256/ES256 (and RS*/ES* family), keygen, `KeySet` rotation hooks |
 | RFC 7517 JSON Web Key (JWK) | `internal/jwk` + `GET /.well-known/jwks.json`; `jwks_uri` in RFC 8414 metadata |
+| RFC 7516 JSON Web Encryption (JWE) | `internal/jwe` compact serialization; `RSA-OAEP`/`RSA-OAEP-256`/`dir` + `A128GCM`/`A192GCM`/`A256GCM` |
 | RFC 9207 AS issuer identification | `iss` on authorize success/error redirects; metadata `authorization_response_iss_parameter_supported` |
 | RFC 9068 JWT access tokens | Per-client `access_token_format=jwt`; `typ=at+jwt` via `jwa.KeySet`; claims `iss`/`sub`/`aud`/`exp`/`iat`/`client_id`/`scope`/`jti` |
 | RFC 8707 Resource Indicators | `resource` on authorize/token/device; audience-restricted JWT/`aud` on introspection |

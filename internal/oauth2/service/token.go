@@ -107,7 +107,16 @@ func (s *TokenService) authorizationCode(ctx context.Context, span telemetry.Spa
 		return nil, err
 	}
 
-	resp, accessHash, refreshHash, err := s.issueTokens(ctx, client, codeRec.Scope, codeRec.ResourceOwner, resources, true, req.DPoP, req.ClientCertificate)
+	details := oauth2.CloneAuthorizationDetails(codeRec.AuthorizationDetails)
+	if len(req.AuthorizationDetails) > 0 {
+		if !client.AllowsAuthorizationDetails(req.AuthorizationDetails) {
+			err := oauth2.NewError(oauth2.ErrInvalidAuthorizationDetails, "authorization_details type not allowed for client")
+			recordSpanError(span, err)
+			return nil, err
+		}
+		details = oauth2.CloneAuthorizationDetails(req.AuthorizationDetails)
+	}
+	resp, accessHash, refreshHash, err := s.issueTokens(ctx, client, codeRec.Scope, codeRec.ResourceOwner, resources, true, req.DPoP, req.ClientCertificate, details)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -152,7 +161,12 @@ func (s *TokenService) clientCredentials(ctx context.Context, span telemetry.Spa
 		return nil, err
 	}
 
-	resp, _, _, err := s.issueTokens(ctx, client, scope, "", resources, false, req.DPoP, req.ClientCertificate)
+	if !client.AllowsAuthorizationDetails(req.AuthorizationDetails) {
+		err := oauth2.NewError(oauth2.ErrInvalidAuthorizationDetails, "authorization_details type not allowed for client")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	resp, _, _, err := s.issueTokens(ctx, client, scope, "", resources, false, req.DPoP, req.ClientCertificate, req.AuthorizationDetails)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -222,7 +236,16 @@ func (s *TokenService) refreshToken(ctx context.Context, span telemetry.Span, re
 		return nil, err
 	}
 
-	resp, _, _, err := s.issueTokens(ctx, client, scope, refreshRec.ResourceOwner, resources, true, req.DPoP, req.ClientCertificate)
+	details := oauth2.CloneAuthorizationDetails(refreshRec.AuthorizationDetails)
+	if len(req.AuthorizationDetails) > 0 {
+		if !client.AllowsAuthorizationDetails(req.AuthorizationDetails) {
+			err := oauth2.NewError(oauth2.ErrInvalidAuthorizationDetails, "authorization_details type not allowed for client")
+			recordSpanError(span, err)
+			return nil, err
+		}
+		details = oauth2.CloneAuthorizationDetails(req.AuthorizationDetails)
+	}
+	resp, _, _, err := s.issueTokens(ctx, client, scope, refreshRec.ResourceOwner, resources, true, req.DPoP, req.ClientCertificate, details)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -233,7 +256,7 @@ func (s *TokenService) refreshToken(ctx context.Context, span telemetry.Span, re
 	return resp, nil
 }
 
-func (s *TokenService) issueTokens(ctx context.Context, client *oauth2.Client, scope oauth2.Scope, owner string, resources []string, withRefresh bool, proof *oauth2.DPoPProof, clientCert *x509.Certificate) (*oauth2.TokenResponse, []byte, []byte, error) {
+func (s *TokenService) issueTokens(ctx context.Context, client *oauth2.Client, scope oauth2.Scope, owner string, resources []string, withRefresh bool, proof *oauth2.DPoPProof, clientCert *x509.Certificate, details []oauth2.AuthorizationDetail) (*oauth2.TokenResponse, []byte, []byte, error) {
 	now := s.Clock.Now()
 	expiresAt := now.Add(s.Config.AccessTokenTTL)
 	jkt := ""
@@ -246,20 +269,22 @@ func (s *TokenService) issueTokens(ctx context.Context, client *oauth2.Client, s
 		x5t = oauth2.CertificateSHA256Thumbprint(clientCert)
 	}
 
-	accessPlain, err := s.issueAccessTokenValue(client, scope, owner, resources, now, expiresAt, jkt, x5t)
+	details = oauth2.CloneAuthorizationDetails(details)
+	accessPlain, err := s.issueAccessTokenValue(client, scope, owner, resources, now, expiresAt, jkt, x5t, details)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	accessRec := &oauth2.AccessToken{
-		TokenHash:           oauth2.HashToken(accessPlain),
-		ClientID:            client.ID,
-		Scope:               scope,
-		ResourceOwner:       owner,
-		Resources:           append([]string(nil), resources...),
-		IssuedAt:            now,
-		ExpiresAt:           expiresAt,
-		ConfirmationJKT:     jkt,
-		ConfirmationX5TS256: x5t,
+		TokenHash:            oauth2.HashToken(accessPlain),
+		ClientID:             client.ID,
+		Scope:                scope,
+		ResourceOwner:        owner,
+		Resources:            append([]string(nil), resources...),
+		IssuedAt:             now,
+		ExpiresAt:            expiresAt,
+		ConfirmationJKT:      jkt,
+		ConfirmationX5TS256:  x5t,
+		AuthorizationDetails: details,
 	}
 
 	var refreshPlain string
@@ -282,15 +307,16 @@ func (s *TokenService) issueTokens(ctx context.Context, client *oauth2.Client, s
 			refreshX5T = x5t
 		}
 		refreshRec := &oauth2.RefreshToken{
-			TokenHash:           refreshHash,
-			ClientID:            client.ID,
-			Scope:               scope,
-			ResourceOwner:       owner,
-			Resources:           append([]string(nil), resources...),
-			IssuedAt:            now,
-			ExpiresAt:           now.Add(s.Config.RefreshTokenTTL),
-			ConfirmationJKT:     refreshJKT,
-			ConfirmationX5TS256: refreshX5T,
+			TokenHash:            refreshHash,
+			ClientID:             client.ID,
+			Scope:                scope,
+			ResourceOwner:        owner,
+			Resources:            append([]string(nil), resources...),
+			IssuedAt:             now,
+			ExpiresAt:            now.Add(s.Config.RefreshTokenTTL),
+			ConfirmationJKT:      refreshJKT,
+			ConfirmationX5TS256:  refreshX5T,
+			AuthorizationDetails: oauth2.CloneAuthorizationDetails(details),
 		}
 		if err := s.Tokens.SaveRefreshToken(ctx, refreshPlain, refreshRec); err != nil {
 			return nil, nil, nil, oauth2.NewError(oauth2.ErrServerError, "failed to store refresh token")
@@ -315,7 +341,7 @@ func (s *TokenService) issueTokens(ctx context.Context, client *oauth2.Client, s
 	}, accessRec.TokenHash, refreshHash, nil
 }
 
-func (s *TokenService) issueAccessTokenValue(client *oauth2.Client, scope oauth2.Scope, owner string, resources []string, now, expiresAt time.Time, jkt, x5t string) (string, error) {
+func (s *TokenService) issueAccessTokenValue(client *oauth2.Client, scope oauth2.Scope, owner string, resources []string, now, expiresAt time.Time, jkt, x5t string, details []oauth2.AuthorizationDetail) (string, error) {
 	if !client.UsesJWTAccessTokens() {
 		accessPlain, err := s.Generator.AccessToken()
 		if err != nil {
@@ -339,6 +365,12 @@ func (s *TokenService) issueAccessTokenValue(client *oauth2.Client, scope oauth2
 		claims.Confirmation = jwt.ConfirmationJKT(jkt)
 	case x5t != "":
 		claims.Confirmation = &jwt.Confirmation{X5TSHA256: x5t}
+	}
+	if len(details) > 0 {
+		if claims.Private == nil {
+			claims.Private = map[string]any{}
+		}
+		claims.Private["authorization_details"] = details
 	}
 	compact, err := s.AccessJWT.SignAccessToken(claims)
 	if err != nil {
@@ -427,7 +459,7 @@ func (s *TokenService) deviceCode(ctx context.Context, span telemetry.Span, req 
 		recordSpanError(span, err)
 		return nil, err
 	}
-	resp, _, _, err := s.issueTokens(ctx, client, rec.Scope, rec.ResourceOwner, resources, true, req.DPoP, req.ClientCertificate)
+	resp, _, _, err := s.issueTokens(ctx, client, rec.Scope, rec.ResourceOwner, resources, true, req.DPoP, req.ClientCertificate, nil)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err

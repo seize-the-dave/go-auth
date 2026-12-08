@@ -83,15 +83,16 @@ func (s *PARService) Push(ctx context.Context, req PARRequest, basicID, basicSec
 	}
 	resources, _ := oauth2.ParseResourceIndicators(authz.Resources)
 	rec := &oauth2.PushedAuthorizationRequest{
-		ClientID:            client.ID,
-		ResponseType:        authz.ResponseType,
-		RedirectURI:         authz.RedirectURI,
-		Scope:               authz.Scope,
-		State:               authz.State,
-		CodeChallenge:       authz.CodeChallenge,
-		CodeChallengeMethod: authz.CodeChallengeMethod,
-		Resources:           resources,
-		ExpiresAt:           now.Add(ttl),
+		ClientID:             client.ID,
+		ResponseType:         authz.ResponseType,
+		RedirectURI:          authz.RedirectURI,
+		Scope:                authz.Scope,
+		State:                authz.State,
+		CodeChallenge:        authz.CodeChallenge,
+		CodeChallengeMethod:  authz.CodeChallengeMethod,
+		Resources:            resources,
+		AuthorizationDetails: oauth2.CloneAuthorizationDetails(authz.AuthorizationDetails),
+		ExpiresAt:            now.Add(ttl),
 	}
 	if err := s.PAR.SavePAR(ctx, uri, rec); err != nil {
 		recordSpanError(span, err)
@@ -135,6 +136,9 @@ func validateAuthorizeParams(client *oauth2.Client, req oauth2.AuthorizeRequest)
 	}
 	if !client.AllowsResources(resources) {
 		return oauth2.NewError(oauth2.ErrInvalidTarget, "resource not allowed for client")
+	}
+	if !client.AllowsAuthorizationDetails(req.AuthorizationDetails) {
+		return oauth2.NewError(oauth2.ErrInvalidAuthorizationDetails, "authorization_details type not allowed for client")
 	}
 	pkce, err := oauth2.ParsePKCERequest(req.CodeChallenge, req.CodeChallengeMethod)
 	if err != nil {

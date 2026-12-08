@@ -53,29 +53,31 @@ func writeJSON(w http.ResponseWriter, v any) error {
 }
 
 type introspectionResponse struct {
-	Active    bool              `json:"active"`
-	Scope     string            `json:"scope,omitempty"`
-	ClientID  string            `json:"client_id,omitempty"`
-	Username  string            `json:"username,omitempty"`
-	Sub       string            `json:"sub,omitempty"`
-	Aud       []string          `json:"aud,omitempty"`
-	TokenType string            `json:"token_type,omitempty"`
-	Exp       int64             `json:"exp,omitempty"`
-	Iat       int64             `json:"iat,omitempty"`
-	CNF       *jwt.Confirmation `json:"cnf,omitempty"`
+	Active               bool                         `json:"active"`
+	Scope                string                       `json:"scope,omitempty"`
+	ClientID             string                       `json:"client_id,omitempty"`
+	Username             string                       `json:"username,omitempty"`
+	Sub                  string                       `json:"sub,omitempty"`
+	Aud                  []string                     `json:"aud,omitempty"`
+	TokenType            string                       `json:"token_type,omitempty"`
+	Exp                  int64                        `json:"exp,omitempty"`
+	Iat                  int64                        `json:"iat,omitempty"`
+	CNF                  *jwt.Confirmation            `json:"cnf,omitempty"`
+	AuthorizationDetails []oauth2.AuthorizationDetail `json:"authorization_details,omitempty"`
 }
 
 func introspectionResponseJSON(r oauth2.IntrospectionResult) introspectionResponse {
 	return introspectionResponse{
-		Active:    r.Active,
-		Scope:     r.Scope,
-		ClientID:  r.ClientID,
-		Username:  r.Username,
-		Sub:       r.Sub,
-		Aud:       r.Aud,
-		TokenType: r.TokenType,
-		Exp:       r.Exp,
-		Iat:       r.Iat,
-		CNF:       r.Confirmation,
+		Active:               r.Active,
+		Scope:                r.Scope,
+		ClientID:             r.ClientID,
+		Username:             r.Username,
+		Sub:                  r.Sub,
+		Aud:                  r.Aud,
+		TokenType:            r.TokenType,
+		Exp:                  r.Exp,
+		Iat:                  r.Iat,
+		CNF:                  r.Confirmation,
+		AuthorizationDetails: r.AuthorizationDetails,
 	}
 }

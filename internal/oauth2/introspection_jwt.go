@@ -70,6 +70,9 @@ func BuildTokenIntrospectionObject(r IntrospectionResult) map[string]any {
 	if r.Confirmation != nil && !r.Confirmation.Empty() {
 		out["cnf"] = r.Confirmation
 	}
+	if len(r.AuthorizationDetails) > 0 {
+		out["authorization_details"] = r.AuthorizationDetails
+	}
 	return out
 }
 

@@ -46,7 +46,7 @@ func (e *Error) HTTPStatus() int {
 	switch e.Code {
 	case ErrInvalidClient:
 		return http.StatusUnauthorized
-	case ErrInvalidGrant, ErrUnauthorizedClient, ErrUnsupportedGrantType, ErrInvalidScope, ErrInvalidTarget, ErrInvalidDPoPProof, ErrUseDPoPNonce:
+	case ErrInvalidGrant, ErrUnauthorizedClient, ErrUnsupportedGrantType, ErrInvalidScope, ErrInvalidTarget, ErrInvalidDPoPProof, ErrUseDPoPNonce, ErrInvalidAuthorizationDetails:
 		return http.StatusBadRequest
 	case ErrInvalidRequest, ErrUnsupportedResponseType:
 		return http.StatusBadRequest

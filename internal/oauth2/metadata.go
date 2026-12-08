@@ -13,6 +13,7 @@ type AuthorizationServerMetadata struct {
 	DeviceAuthorizationEndpoint                string   `json:"device_authorization_endpoint,omitempty"`
 	PushedAuthorizationRequestEndpoint         string   `json:"pushed_authorization_request_endpoint,omitempty"`
 	RequestObjectSigningAlgValuesSupported     []string `json:"request_object_signing_alg_values_supported,omitempty"`
+	AuthorizationDetailsTypesSupported         []string `json:"authorization_details_types_supported,omitempty"`
 	ResponseTypesSupported                     []string `json:"response_types_supported"`
 	GrantTypesSupported                        []string `json:"grant_types_supported"`
 	TokenEndpointAuthMethodsSupported          []string `json:"token_endpoint_auth_methods_supported"`
@@ -65,6 +66,12 @@ func BuildAuthorizationServerMetadata(issuer string) AuthorizationServerMetadata
 		RequestObjectSigningAlgValuesSupported: []string{
 			"RS256", "RS384", "RS512",
 			"ES256", "ES384", "ES512",
+		},
+		// AS accepts any type unless restricted per-client; advertise common example types.
+		AuthorizationDetailsTypesSupported: []string{
+			"payment_initiation",
+			"account_information",
+			"openid_credential",
 		},
 	}
 }

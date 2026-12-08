@@ -39,6 +39,14 @@ func (s *Server) handlePAR(w http.ResponseWriter, r *http.Request) {
 		},
 		ClientSecret: params.Get("client_secret"),
 	}
+	if raw := params.Get("authorization_details"); raw != "" {
+		details, errDetails := oauth2.ParseAuthorizationDetails(raw)
+		if errDetails != nil {
+			writeTokenError(w, errDetails, false)
+			return
+		}
+		req.AuthorizationDetails = details
+	}
 	if r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
 		req.ClientCertificate = r.TLS.PeerCertificates[0]
 	}

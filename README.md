@@ -32,6 +32,10 @@ Demo client (logged at startup):
 
 `POST /token` with `grant_type=client_credentials` and Basic auth.
 
+### Discovery
+
+`GET /.well-known/oauth-authorization-server` returns RFC 8414 metadata. Set issuer with `-issuer` (default `http://localhost:8080`).
+
 ## Documentation
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for layout and RFC section mapping.

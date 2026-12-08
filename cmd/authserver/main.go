@@ -20,6 +20,7 @@ import (
 
 func main() {
 	addr := flag.String("addr", ":8080", "HTTP listen address")
+	issuer := flag.String("issuer", "http://localhost:8080", "authorization server issuer URL (RFC 8414)")
 	flag.Parse()
 
 	ctx := context.Background()
@@ -69,6 +70,7 @@ func main() {
 	srv := &oauthhttp.Server{
 		Authorize: authorizeSvc,
 		Token:     tokenSvc,
+		Issuer:    *issuer,
 		Logger:    logger,
 		Inst:      inst,
 	}

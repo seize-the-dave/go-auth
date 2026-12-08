@@ -12,6 +12,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | JWT | `internal/jwt` | RFC 7519 claims, compact serialization, claim validation |
 | JWS | `internal/jws` | RFC 7515 compact sign/verify; HS256/384/512 |
 | JWA | `internal/jwa` | RFC 7518 RS*/ES*, key generation, rotatable `KeySet` (kid/alg → key) |
+| JWK | `internal/jwk` | RFC 7517 public JWK/JWKS representation |
 | Storage | `internal/store/memory` | In-memory clients, codes, tokens |
 | Observability | `internal/telemetry` | OpenTelemetry traces, metrics, log correlation |
 
@@ -35,6 +36,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 7519 JSON Web Token (JWT) | `internal/jwt` claims set, base64url compact form, `exp`/`nbf` validation |
 | RFC 7515 JSON Web Signature (JWS) | `internal/jws` compact sign/verify; `alg=none` rejected by default; JWT introspection path |
 | RFC 7518 JSON Web Algorithms (JWA) | `internal/jwa` RS256/ES256 (and RS*/ES* family), keygen, `KeySet` rotation hooks |
+| RFC 7517 JSON Web Key (JWK) | `internal/jwk` + `GET /.well-known/jwks.json`; `jwks_uri` in RFC 8414 metadata |
 
 ## Security
 
@@ -48,4 +50,4 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 
 ## Extension points
 
-Replace `memory` stores with persistent implementations of `oauth2.CodeStore` and `oauth2.TokenStore`. Clients load from JSON via `internal/config` (`-clients-file` / `GO_AUTH_CLIENTS_FILE`) into `memory.ClientStore`. Swap `memory.FixedAuthenticator` for a real login and consent UI.
+Replace `memory` stores with persistent implementations of `oauth2.CodeStore` and `oauth2.TokenStore`. Clients load from JSON via `internal/config` (`-clients-file` / `GO_AUTH_CLIENTS_FILE`) into `memory.ClientStore`. Signing keys load from JSON+PEM via `-keys-file` / `GO_AUTH_KEYS_FILE` into `jwa.KeySet` for JWKS. Swap `memory.FixedAuthenticator` for a real login and consent UI.

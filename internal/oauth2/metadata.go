@@ -7,6 +7,7 @@ type AuthorizationServerMetadata struct {
 	Issuer                            string   `json:"issuer"`
 	AuthorizationEndpoint             string   `json:"authorization_endpoint"`
 	TokenEndpoint                     string   `json:"token_endpoint"`
+	JWKSURI                           string   `json:"jwks_uri,omitempty"`
 	RevocationEndpoint                string   `json:"revocation_endpoint,omitempty"`
 	IntrospectionEndpoint             string   `json:"introspection_endpoint,omitempty"`
 	DeviceAuthorizationEndpoint       string   `json:"device_authorization_endpoint,omitempty"`
@@ -21,12 +22,13 @@ type AuthorizationServerMetadata struct {
 func BuildAuthorizationServerMetadata(issuer string) AuthorizationServerMetadata {
 	base := strings.TrimRight(issuer, "/")
 	return AuthorizationServerMetadata{
-		Issuer:                base,
-		AuthorizationEndpoint: base + "/authorize",
-		TokenEndpoint:         base + "/token",
-		RevocationEndpoint:    base + "/revoke",
-		IntrospectionEndpoint:       base + "/introspect",
-		DeviceAuthorizationEndpoint: base + "/device_authorization",
+		Issuer:                          base,
+		AuthorizationEndpoint:           base + "/authorize",
+		TokenEndpoint:                   base + "/token",
+		JWKSURI:                         base + "/.well-known/jwks.json",
+		RevocationEndpoint:              base + "/revoke",
+		IntrospectionEndpoint:           base + "/introspect",
+		DeviceAuthorizationEndpoint:     base + "/device_authorization",
 		ResponseTypesSupported: []string{
 			string(ResponseTypeCode),
 		},

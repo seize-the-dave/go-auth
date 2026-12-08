@@ -6,7 +6,7 @@ RFC 6749 OAuth 2.0 authorization server in Go.
 
 - Authorization code, client credentials, refresh token, and device authorization grants
 - Pluggable storage behind small interfaces (in-memory demo included)
-- RFC 7519 JWT claims (`internal/jwt`), RFC 7515 JWS (`internal/jws`), RFC 7518 JWA RS*/ES* + key sets (`internal/jwa`)
+- RFC 7519 JWT claims (`internal/jwt`), RFC 7515 JWS (`internal/jws`), RFC 7518 JWA RS*/ES* (`internal/jwa`), RFC 7517 JWKS (`/.well-known/jwks.json`)
 - OpenTelemetry tracing and metrics
 - Table-driven tests and HTTP integration tests
 
@@ -18,6 +18,8 @@ go run ./cmd/authserver -addr :8080
 ```
 
 OAuth clients are loaded from a JSON file (default [`configs/clients.example.json`](configs/clients.example.json)). Override with `-clients-file` or `GO_AUTH_CLIENTS_FILE`.
+
+Signing keys for JWKS are loaded from JSON+PEM (default [`configs/keys.example.json`](configs/keys.example.json)). Override with `-keys-file` or `GO_AUTH_KEYS_FILE`.
 
 Example demo client in that file:
 
@@ -56,7 +58,9 @@ Each entry in `clients` supports:
 
 ### Discovery
 
-`GET /.well-known/oauth-authorization-server` returns RFC 8414 metadata. Set issuer with `-issuer` (default `http://localhost:8080`).
+`GET /.well-known/oauth-authorization-server` returns RFC 8414 metadata (includes `jwks_uri`). Set issuer with `-issuer` (default `http://localhost:8080`).
+
+`GET /.well-known/jwks.json` returns the public JWK Set (RFC 7517) for offline JWT verification.
 
 ## Documentation
 

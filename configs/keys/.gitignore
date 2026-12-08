@@ -1,0 +1,2 @@
+# Keep the demo PEM tracked for local JWKS examples; ignore locally generated extras.
+*-local.pem

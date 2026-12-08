@@ -73,6 +73,9 @@ func BuildTokenIntrospectionObject(r IntrospectionResult) map[string]any {
 	if len(r.AuthorizationDetails) > 0 {
 		out["authorization_details"] = r.AuthorizationDetails
 	}
+	if len(r.Act) > 0 {
+		out["act"] = r.Act
+	}
 	return out
 }
 

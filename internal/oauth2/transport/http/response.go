@@ -15,20 +15,22 @@ type tokenErrorResponse struct {
 }
 
 type tokenSuccessResponse struct {
-	AccessToken  string `json:"access_token"`
-	TokenType    string `json:"token_type"`
-	ExpiresIn    int64  `json:"expires_in"`
-	RefreshToken string `json:"refresh_token,omitempty"`
-	Scope        string `json:"scope,omitempty"`
+	AccessToken     string `json:"access_token"`
+	TokenType       string `json:"token_type"`
+	ExpiresIn       int64  `json:"expires_in"`
+	RefreshToken    string `json:"refresh_token,omitempty"`
+	Scope           string `json:"scope,omitempty"`
+	IssuedTokenType string `json:"issued_token_type,omitempty"`
 }
 
 func tokenResponseJSON(tr *oauth2.TokenResponse) tokenSuccessResponse {
 	return tokenSuccessResponse{
-		AccessToken:  tr.AccessToken,
-		TokenType:    tr.TokenType,
-		ExpiresIn:    tr.ExpiresIn,
-		RefreshToken: tr.RefreshToken,
-		Scope:        tr.Scope,
+		AccessToken:     tr.AccessToken,
+		TokenType:       tr.TokenType,
+		ExpiresIn:       tr.ExpiresIn,
+		RefreshToken:    tr.RefreshToken,
+		Scope:           tr.Scope,
+		IssuedTokenType: tr.IssuedTokenType,
 	}
 }
 
@@ -64,6 +66,7 @@ type introspectionResponse struct {
 	Iat                  int64                        `json:"iat,omitempty"`
 	CNF                  *jwt.Confirmation            `json:"cnf,omitempty"`
 	AuthorizationDetails []oauth2.AuthorizationDetail `json:"authorization_details,omitempty"`
+	Act                  map[string]any               `json:"act,omitempty"`
 }
 
 func introspectionResponseJSON(r oauth2.IntrospectionResult) introspectionResponse {
@@ -79,5 +82,6 @@ func introspectionResponseJSON(r oauth2.IntrospectionResult) introspectionRespon
 		Iat:                  r.Iat,
 		CNF:                  r.Confirmation,
 		AuthorizationDetails: r.AuthorizationDetails,
+		Act:                  r.Act,
 	}
 }

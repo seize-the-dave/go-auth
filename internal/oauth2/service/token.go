@@ -124,7 +124,7 @@ func (s *TokenService) authorizationCode(ctx context.Context, span telemetry.Spa
 		}
 		details = oauth2.CloneAuthorizationDetails(req.AuthorizationDetails)
 	}
-	resp, accessHash, refreshHash, err := s.issueTokens(ctx, client, codeRec.Scope, codeRec.ResourceOwner, resources, true, req.DPoP, req.ClientCertificate, details, "")
+	resp, accessHash, refreshHash, err := s.issueTokens(ctx, client, codeRec.Scope, codeRec.ResourceOwner, resources, client.IssuesRefreshTokens(), req.DPoP, req.ClientCertificate, details, "")
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -561,7 +561,7 @@ func (s *TokenService) deviceCode(ctx context.Context, span telemetry.Span, req 
 		recordSpanError(span, err)
 		return nil, err
 	}
-	resp, _, _, err := s.issueTokens(ctx, client, rec.Scope, rec.ResourceOwner, resources, true, req.DPoP, req.ClientCertificate, nil, "")
+	resp, _, _, err := s.issueTokens(ctx, client, rec.Scope, rec.ResourceOwner, resources, client.IssuesRefreshTokens(), req.DPoP, req.ClientCertificate, nil, "")
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err

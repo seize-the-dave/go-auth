@@ -77,6 +77,68 @@ func TestParseBasicAuth(t *testing.T) {
 	}
 }
 
+func TestAuthorizationCodeOmitsRefreshWithoutGrant(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	clientStore := memory.NewClientStore()
+	codeStore := memory.NewCodeStore()
+	tokenStore := memory.NewTokenStore()
+	clientStore.Register(&oauth2.Client{
+		ID:              "spa",
+		Type:            oauth2.ClientPublic,
+		ApplicationType: oauth2.ApplicationTypeWeb,
+		RedirectURIs:    []string{"https://spa.example/cb"},
+		GrantTypes:      []oauth2.GrantType{oauth2.GrantAuthorizationCode},
+		Scopes:          oauth2.ParseScope("profile"),
+	})
+	authSvc := &service.AuthorizeService{
+		Clients: clientStore,
+		Codes:   codeStore,
+		Tokens:  oauth2.DefaultTokenGenerator{},
+		Auth:    memory.FixedAuthenticator{Owner: "u1"},
+		Clock:   oauth2.RealClock{},
+		Config:  oauth2.DefaultConfig(),
+	}
+	tokSvc := &service.TokenService{
+		Clients:   clientStore,
+		Codes:     codeStore,
+		Tokens:    tokenStore,
+		Generator: oauth2.DefaultTokenGenerator{},
+		Clock:     oauth2.RealClock{},
+		Config:    oauth2.DefaultConfig(),
+	}
+	challenge := oauth2.ChallengeS256(testPKCEVerifier)
+	res, err := authSvc.Authorize(ctx, oauth2.AuthorizeRequest{
+		ResponseType:        oauth2.ResponseTypeCode,
+		ClientID:            "spa",
+		RedirectURI:         "https://spa.example/cb",
+		Scope:               oauth2.ParseScope("profile"),
+		CodeChallenge:       challenge,
+		CodeChallengeMethod: oauth2.CodeChallengeS256,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := tokSvc.Token(ctx, oauth2.TokenRequest{
+		GrantType:    oauth2.GrantAuthorizationCode,
+		Code:         res.Code,
+		RedirectURI:  "https://spa.example/cb",
+		ClientID:     "spa",
+		CodeVerifier: testPKCEVerifier,
+	}, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.RefreshToken != "" {
+		t.Fatal("refresh token must not issue without refresh_token grant")
+	}
+	if resp.AccessToken == "" {
+		t.Fatal("expected access token")
+	}
+}
+
+const testPKCEVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+
 func TestRejectsImplicitAndPasswordGrants(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

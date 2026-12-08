@@ -105,6 +105,13 @@ func (c *Client) AllowsGrant(gt GrantType) bool {
 	return false
 }
 
+// IssuesRefreshTokens reports whether authorization-code / device grants may
+// return a refresh token. Refresh tokens are issued only when refresh_token is
+// registered (RFC 6749 / RFC 10017 browser-based refresh policy).
+func (c *Client) IssuesRefreshTokens() bool {
+	return c != nil && c.AllowsGrant(GrantRefreshToken)
+}
+
 // AllowsScope returns true if every requested scope is permitted for the client.
 func (c *Client) AllowsScope(requested Scope) bool {
 	return c.Scopes.ContainsAll(requested)

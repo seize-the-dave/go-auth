@@ -41,8 +41,12 @@ func TestPKCEPublicClientRequiresChallenge(t *testing.T) {
 	t.Parallel()
 	pub := &oauth2.Client{Type: oauth2.ClientPublic}
 	conf := &oauth2.Client{Type: oauth2.ClientConfidential}
+	webBFF := &oauth2.Client{Type: oauth2.ClientConfidential, ApplicationType: oauth2.ApplicationTypeWeb}
 	if !oauth2.PKCERequired(pub) || oauth2.PKCERequired(conf) {
 		t.Fatal("PKCERequired mismatch")
+	}
+	if !oauth2.PKCERequired(webBFF) {
+		t.Fatal("browser-based confidential clients require PKCE (RFC 10017)")
 	}
 }
 

@@ -113,7 +113,7 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		return nil, err
 	}
 	if oauth2.PKCERequired(client) && pkce == nil {
-		err := oauth2.NewError(oauth2.ErrInvalidRequest, "code_challenge is required for public clients")
+		err := oauth2.NewError(oauth2.ErrInvalidRequest, "code_challenge is required for this client")
 		recordSpanError(span, err)
 		return nil, err
 	}

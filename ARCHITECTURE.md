@@ -62,6 +62,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 8176 Authentication Method Reference | `amr` on ID Tokens from `ResourceOwnerAuthenticator`; registry helpers in `internal/oauth2/amr.go`; optional client `required_amr` policy |
 | RFC 10070 Assertion aud | Client-auth JWT `aud` must be sole AS issuer; grants may use issuer or token endpoint; `typ=client-authentication+jwt` accepted (missing typ allowed) |
 | RFC 8252 OAuth for Native Apps | `application_type=native` (public); private-use / loopback / claimed-HTTPS redirect registration; loopback any-port match; PKCE + S256 required |
+| RFC 10017 Browser-Based Apps | `application_type=web`; HTTPS (or loopback) redirects; PKCE (+ S256) for public SPA and confidential BFF; refresh only when `refresh_token` registered; no implicit |
 
 ## JWT Best Current Practices (RFC 8725)
 
@@ -88,6 +89,7 @@ Aligned with [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) (OAuth 2.0 
 | Sender-constrained access tokens | DPoP (`cnf.jkt`) and mTLS certificate-bound tokens (`cnf.x5t#S256`, RFC 8705) |
 | Confidential client authentication | `client_secret_basic` / `client_secret_post`; secrets hashed at rest; constant-time compare |
 | Native apps (RFC 8252) | Public + PKCE (S256); private-use / loopback / claimed-HTTPS redirects; no embedded-webview guidance for clients |
+| Browser-based apps (RFC 10017) | `application_type=web`; PKCE for SPA and BFF; HTTPS redirects; refresh tokens only if grant registered (+ rotation); prefer BFF confidential client |
 
 ### Threat model (authorization server)
 
@@ -116,6 +118,23 @@ Aligned with [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) (OAuth 2.0 
 - Prefer loopback IP literals over `localhost` when registering desktop loopback redirects.
 - Native apps MUST use an external user-agent (system browser / OS browser tab); embedded webviews are an anti-pattern and are not an AS feature—reject them in client integration reviews.
 - PKCE with `S256` is required for native clients.
+
+### Browser-based apps (RFC 10017)
+
+Recommended patterns from an AS perspective:
+
+| Pattern | Client registration | Notes |
+|---------|---------------------|-------|
+| Backend for Frontend (BFF) | `type=confidential`, `application_type=web`, HTTPS redirect to the BFF | Preferred: tokens stay on the server; browser holds a cookie session only |
+| Public SPA | `type=public`, `application_type=web`, exact HTTPS redirect | Use auth code + PKCE (S256); omit `refresh_token` unless the risk is accepted |
+
+AS enforcement for `application_type=web`:
+
+- Redirect URIs must be `https` (or loopback `http` for local development); private-use schemes are rejected.
+- PKCE is required for both public SPA and confidential BFF clients; `plain` is rejected (S256 only).
+- Refresh tokens are issued only when `refresh_token` is in `grant_types`; when issued they rotate on every use (RFC 9700).
+- Implicit grant (`response_type=token`) is not implemented; access tokens are issued only from `/token`.
+- Do not register shared secrets on public browser clients—`type=public` forbids `client_secret`.
 
 ### Additional controls already in place
 

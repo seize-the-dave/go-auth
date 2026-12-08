@@ -121,6 +121,58 @@ func TestLoadClientStoreNativeApplication(t *testing.T) {
 	}
 }
 
+func TestLoadClientStoreWebApplication(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "clients.json")
+	err := os.WriteFile(path, []byte(`{
+  "clients": [{
+    "client_id": "spa",
+    "type": "public",
+    "application_type": "web",
+    "redirect_uris": ["https://spa.example/cb"],
+    "grant_types": ["authorization_code"],
+    "scopes": ["openid"]
+  }]
+}`), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := config.LoadClientStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := store.GetClient(context.Background(), "spa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ApplicationType != oauth2.ApplicationTypeWeb {
+		t.Fatalf("application_type %q", c.ApplicationType)
+	}
+	if c.IssuesRefreshTokens() {
+		t.Fatal("spa without refresh_token grant must not advertise refresh issuance")
+	}
+}
+
+func TestLoadClientStoreWebRejectsPrivateUseRedirect(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "bad.json")
+	_ = os.WriteFile(path, []byte(`{
+  "clients": [{
+    "client_id": "spa",
+    "type": "public",
+    "application_type": "web",
+    "redirect_uris": ["com.example.app:/cb"],
+    "grant_types": ["authorization_code"],
+    "scopes": ["openid"]
+  }]
+}`), 0o600)
+	if _, err := config.LoadClientStore(path); err == nil {
+		t.Fatal("expected private-use rejection for web clients")
+	}
+}
+
 func TestLoadClientStoreNativeRequiresPublic(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

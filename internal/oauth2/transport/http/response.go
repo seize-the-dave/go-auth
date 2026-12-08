@@ -21,6 +21,7 @@ type tokenSuccessResponse struct {
 	RefreshToken    string `json:"refresh_token,omitempty"`
 	Scope           string `json:"scope,omitempty"`
 	IssuedTokenType string `json:"issued_token_type,omitempty"`
+	IDToken         string `json:"id_token,omitempty"`
 }
 
 func tokenResponseJSON(tr *oauth2.TokenResponse) tokenSuccessResponse {
@@ -31,6 +32,7 @@ func tokenResponseJSON(tr *oauth2.TokenResponse) tokenSuccessResponse {
 		RefreshToken:    tr.RefreshToken,
 		Scope:           tr.Scope,
 		IssuedTokenType: tr.IssuedTokenType,
+		IDToken:         tr.IDToken,
 	}
 }
 

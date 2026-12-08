@@ -192,14 +192,6 @@ func newTestServer(t *testing.T) (*httptest.Server, string) {
 		Clock:   oauth2.RealClock{},
 		Config:  cfg,
 	}
-	tokenSvc := &service.TokenService{
-		Clients:   clientStore,
-		Codes:     codeStore,
-		Tokens:    tokenStore,
-		Generator: gen,
-		Clock:     oauth2.RealClock{},
-		Config:    cfg,
-	}
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
@@ -207,6 +199,16 @@ func newTestServer(t *testing.T) (*httptest.Server, string) {
 	ks := jwa.NewKeySet()
 	if err := ks.Add(jwa.Key{ID: "test-sig", Algorithm: "RS256", Private: priv}); err != nil {
 		t.Fatal(err)
+	}
+	tokenSvc := &service.TokenService{
+		Clients:   clientStore,
+		Codes:     codeStore,
+		Tokens:    tokenStore,
+		Generator: gen,
+		Clock:     oauth2.RealClock{},
+		Config:    cfg,
+		Issuer:    "https://as.example.com",
+		IDTokens:  oauth2.KeySetIDTokenSigner{Keys: ks},
 	}
 	httpSrv := &oauthhttp.Server{
 		Authorize: authorizeSvc,

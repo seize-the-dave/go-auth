@@ -34,6 +34,8 @@ type TokenService struct {
 	JWTAccess oauth2.JWTVerifier
 	// Assertions holds RFC 7521 assertion profiles (client auth and/or grants).
 	Assertions *oauth2.AssertionRegistry
+	// IDTokens signs OpenID Connect ID Tokens when scope includes openid.
+	IDTokens oauth2.IDTokenSigner
 }
 
 // Token processes a token request and returns tokens or a protocol error.
@@ -127,6 +129,14 @@ func (s *TokenService) authorizationCode(ctx context.Context, span telemetry.Spa
 		recordSpanError(span, err)
 		return nil, err
 	}
+	if codeRec.Scope.Contains(oauth2.ScopeOpenID) {
+		idToken, errID := s.issueIDToken(client, codeRec)
+		if errID != nil {
+			recordSpanError(span, errID)
+			return nil, errID
+		}
+		resp.IDToken = idToken
+	}
 	_ = s.Tokens.MarkCodeIssued(ctx, req.Code, oauth2.CodeIssueRecord{
 		AccessTokenHash:  accessHash,
 		RefreshTokenHash: refreshHash,
@@ -135,6 +145,30 @@ func (s *TokenService) authorizationCode(ctx context.Context, span telemetry.Spa
 	span.SetAttributes(attribute.String("client_id", client.ID))
 	span.SetStatus(codes.Ok, "")
 	return resp, nil
+}
+
+func (s *TokenService) issueIDToken(client *oauth2.Client, codeRec *oauth2.AuthorizationCode) (string, error) {
+	if s.IDTokens == nil {
+		return "", oauth2.NewError(oauth2.ErrServerError, "ID Token signing is not configured")
+	}
+	if s.Issuer == "" {
+		return "", oauth2.NewError(oauth2.ErrServerError, "issuer is required for ID Tokens")
+	}
+	sub := codeRec.ResourceOwner
+	if sub == "" {
+		return "", oauth2.NewError(oauth2.ErrServerError, "ID Token requires an authenticated subject")
+	}
+	now := s.Clock.Now()
+	ttl := s.Config.IDTokenTTL
+	if ttl <= 0 {
+		ttl = s.Config.AccessTokenTTL
+	}
+	claims := oauth2.BuildIDTokenClaims(s.Issuer, client.ID, sub, codeRec.Nonce, codeRec.AuthTime, now, now.Add(ttl))
+	compact, err := s.IDTokens.SignIDToken(claims)
+	if err != nil {
+		return "", oauth2.NewError(oauth2.ErrServerError, "failed to sign ID Token")
+	}
+	return compact, nil
 }
 
 func (s *TokenService) clientCredentials(ctx context.Context, span telemetry.Span, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.TokenResponse, error) {

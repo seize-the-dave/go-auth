@@ -92,6 +92,7 @@ func (s *PARService) Push(ctx context.Context, req PARRequest, basicID, basicSec
 		CodeChallengeMethod:  authz.CodeChallengeMethod,
 		Resources:            resources,
 		AuthorizationDetails: oauth2.CloneAuthorizationDetails(authz.AuthorizationDetails),
+		Nonce:                authz.Nonce,
 		ExpiresAt:            now.Add(ttl),
 	}
 	if err := s.PAR.SavePAR(ctx, uri, rec); err != nil {

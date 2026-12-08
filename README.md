@@ -67,6 +67,10 @@ Authorization redirects include `iss` matching that issuer (RFC 9207). Clients t
 
 `GET /.well-known/jwks.json` returns the public JWK Set (RFC 7517) for offline JWT verification.
 
+### OpenID Connect (ID Token + UserInfo)
+
+Authorize with `scope` including `openid` (optional `nonce`). The authorization-code token response includes a signed `id_token`. Call `GET /userinfo` with `Authorization: Bearer <access_token>` for `{"sub": ...}`. Discovery: `GET /.well-known/openid-configuration`.
+
 ### Token exchange (RFC 8693)
 
 `POST /token` with `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, `subject_token`, and `subject_token_type`. Optional `actor_token` / `actor_token_type` for delegation (`act` on issued JWT / introspection). Supports exchanging this AS's access or refresh tokens (and JWTs when a verifier is configured). Successful responses include `issued_token_type`.

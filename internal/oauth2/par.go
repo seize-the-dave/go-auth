@@ -19,6 +19,7 @@ type PushedAuthorizationRequest struct {
 	CodeChallengeMethod  string
 	Resources            []string
 	AuthorizationDetails []AuthorizationDetail
+	Nonce                string
 	ExpiresAt            time.Time
 }
 

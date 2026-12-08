@@ -36,6 +36,7 @@ func (s *Server) handlePAR(w http.ResponseWriter, r *http.Request) {
 			Resources:           params["resource"],
 			RequestURI:          params.Get("request_uri"),
 			Request:             params.Get("request"),
+			Nonce:               params.Get("nonce"),
 		},
 		ClientSecret: params.Get("client_secret"),
 	}

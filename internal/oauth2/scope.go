@@ -28,6 +28,16 @@ func (s Scope) String() string {
 	return strings.Join(dedupeSorted(cp), " ")
 }
 
+// Contains reports whether scope value v is present.
+func (s Scope) Contains(v string) bool {
+	for _, x := range s {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
 // ContainsAll returns true if every element of other is in s.
 func (s Scope) ContainsAll(other Scope) bool {
 	if len(other) == 0 {

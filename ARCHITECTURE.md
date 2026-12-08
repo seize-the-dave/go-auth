@@ -57,11 +57,12 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 7523 JWT Bearer | `JWTBearerGrantProfile` (trusted issuer JWKS) + `ClientAssertionJWTProfile` (`private_key_jwt` via client JWKS); `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` |
 | RFC 7522 SAML 2.0 Bearer | `SAML2BearerGrantProfile` + `ClientAssertionSAML2Profile`; base64url Assertion XML; XML-DSig via trusted IdP certs; bearer SubjectConfirmation + Recipient |
 | RFC 8693 Token Exchange | `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`; validate `subject_token`/`actor_token`; `resource`/`audience`/`scope`; response `issued_token_type`; JWT `act` claim |
-| OpenID Connect Core 1.0 | `openid` scope → ID Token on code exchange (`iss`/`sub`/`aud`/`exp`/`iat`/`auth_time`/`nonce`/`amr`); `GET/POST /userinfo` |
+| OpenID Connect Core 1.0 | `openid` scope → ID Token on code exchange (`iss`/`sub`/`aud`/`exp`/`iat`/`auth_time`/`nonce`/`amr`/`acr`); `GET/POST /userinfo` |
 | OpenID Connect Discovery 1.0 | `GET /.well-known/openid-configuration`; OP metadata overlaps RFC 8414 fields (`grant_types_supported`, revoke/introspect/PAR, PKCE, JAR) |
 | RFC 8176 Authentication Method Reference | `amr` on ID Tokens from `ResourceOwnerAuthenticator`; registry helpers in `internal/oauth2/amr.go`; optional client `required_amr` policy |
 | RFC 10070 Assertion aud | Client-auth JWT `aud` must be sole AS issuer; grants may use issuer or token endpoint; `typ=client-authentication+jwt` accepted (missing typ allowed) |
 | RFC 8252 OAuth for Native Apps | `application_type=native` (public); private-use / loopback / claimed-HTTPS redirect registration; loopback any-port match; PKCE + S256 required |
+| RFC 9470 Step-Up Authentication | Authorize `acr_values` / `max_age`; `acr` + `auth_time` on ID Token, JWT access tokens, and introspection; `unmet_authentication_requirements`; RS `insufficient_user_authentication` challenge helpers; metadata `acr_values_supported` |
 
 ## JWT Best Current Practices (RFC 8725)
 
@@ -116,6 +117,24 @@ Aligned with [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) (OAuth 2.0 
 - Prefer loopback IP literals over `localhost` when registering desktop loopback redirects.
 - Native apps MUST use an external user-agent (system browser / OS browser tab); embedded webviews are an anti-pattern and are not an AS feature—reject them in client integration reviews.
 - PKCE with `S256` is required for native clients.
+
+### Step-up authentication (RFC 9470)
+
+Resource servers that need a stronger or fresher authentication event return:
+
+```http
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Bearer error="insufficient_user_authentication",
+  error_description="A different authentication level is required",
+  acr_values="urn:mace:incommon:iap:silver",
+  max_age="5"
+```
+
+`pkg/oauth2/bearer.StepUpChallenge` builds that challenge. Clients SHOULD re-authorize with the same `acr_values` / `max_age` on `/authorize` (or PAR/JAR). The AS:
+
+- Requires the authenticator ACR to satisfy requested `acr_values` (otherwise `unmet_authentication_requirements`)
+- Requires `auth_time` within `max_age` when present
+- Emits `acr` and `auth_time` on ID Tokens, JWT access tokens, and introspection so the RS can re-evaluate
 
 ### Additional controls already in place
 

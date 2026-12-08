@@ -67,6 +67,12 @@ func BuildTokenIntrospectionObject(r IntrospectionResult) map[string]any {
 	if r.Iat != 0 {
 		out["iat"] = r.Iat
 	}
+	if r.AuthTime != 0 {
+		out["auth_time"] = r.AuthTime
+	}
+	if r.ACR != "" {
+		out["acr"] = r.ACR
+	}
 	if r.Confirmation != nil && !r.Confirmation.Empty() {
 		out["cnf"] = r.Confirmation
 	}

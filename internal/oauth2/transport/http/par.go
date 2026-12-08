@@ -37,8 +37,16 @@ func (s *Server) handlePAR(w http.ResponseWriter, r *http.Request) {
 			RequestURI:          params.Get("request_uri"),
 			Request:             params.Get("request"),
 			Nonce:               params.Get("nonce"),
+			ACRValues:           oauth2.ParseACRValues(params.Get("acr_values")),
 		},
 		ClientSecret: params.Get("client_secret"),
+	}
+	if maxAge, set, errMax := oauth2.ParseMaxAge(params.Get("max_age")); errMax != nil {
+		writeTokenError(w, errMax, false)
+		return
+	} else if set {
+		req.MaxAge = maxAge
+		req.MaxAgeSet = true
 	}
 	if raw := params.Get("authorization_details"); raw != "" {
 		details, errDetails := oauth2.ParseAuthorizationDetails(raw)

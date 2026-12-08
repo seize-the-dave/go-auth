@@ -66,6 +66,8 @@ type introspectionResponse struct {
 	TokenType            string                       `json:"token_type,omitempty"`
 	Exp                  int64                        `json:"exp,omitempty"`
 	Iat                  int64                        `json:"iat,omitempty"`
+	AuthTime             int64                        `json:"auth_time,omitempty"`
+	ACR                  string                       `json:"acr,omitempty"`
 	CNF                  *jwt.Confirmation            `json:"cnf,omitempty"`
 	AuthorizationDetails []oauth2.AuthorizationDetail `json:"authorization_details,omitempty"`
 	Act                  map[string]any               `json:"act,omitempty"`
@@ -82,6 +84,8 @@ func introspectionResponseJSON(r oauth2.IntrospectionResult) introspectionRespon
 		TokenType:            r.TokenType,
 		Exp:                  r.Exp,
 		Iat:                  r.Iat,
+		AuthTime:             r.AuthTime,
+		ACR:                  r.ACR,
 		CNF:                  r.Confirmation,
 		AuthorizationDetails: r.AuthorizationDetails,
 		Act:                  r.Act,

@@ -128,7 +128,18 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		scope = client.Scopes
 	}
 
-	authResult, err := s.Auth.Authenticate(ctx, req.ClientID, scope, req.State)
+	var maxAgePtr *int
+	if req.MaxAgeSet {
+		v := req.MaxAge
+		maxAgePtr = &v
+	}
+	authResult, err := s.Auth.Authenticate(ctx, oauth2.AuthenticationRequest{
+		ClientID:  req.ClientID,
+		Scope:     scope,
+		State:     req.State,
+		ACRValues: append([]string(nil), req.ACRValues...),
+		MaxAge:    maxAgePtr,
+	})
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, fmt.Errorf("authenticate: %w", err)
@@ -144,6 +155,22 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		recordSpanError(span, err)
 		return nil, err
 	}
+	now := s.Clock.Now()
+	authTime := authResult.AuthTime
+	if authTime.IsZero() {
+		authTime = now
+	}
+	if !oauth2.AuthAgeOK(authTime, now, req.MaxAge, req.MaxAgeSet) {
+		err := oauth2.NewError(oauth2.ErrUnmetAuthenticationRequirements, "authentication is too old for max_age")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if !oauth2.ACRSatisfies(authResult.ACR, req.ACRValues) {
+		err := oauth2.NewError(oauth2.ErrUnmetAuthenticationRequirements, "authentication does not satisfy acr_values")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	acr := oauth2.SelectACR(authResult.ACR, req.ACRValues)
 
 	code, err := s.Tokens.AuthorizationCode()
 	if err != nil {
@@ -151,7 +178,6 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		return nil, oauth2.NewError(oauth2.ErrServerError, "failed to issue code")
 	}
 
-	now := s.Clock.Now()
 	rec := &oauth2.AuthorizationCode{
 		Code:                 code,
 		ClientID:             client.ID,
@@ -163,7 +189,9 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		PKCE:                 pkce,
 		AuthorizationDetails: oauth2.CloneAuthorizationDetails(req.AuthorizationDetails),
 		Nonce:                req.Nonce,
-		AuthTime:             now,
+		AuthTime:             authTime,
+		ACR:                  acr,
+		MaxAgeSet:            req.MaxAgeSet,
 		AMR:                  amr,
 	}
 	if err := s.Codes.SaveCode(ctx, code, rec); err != nil {
@@ -216,6 +244,9 @@ func (s *AuthorizeService) expandRequestURI(ctx context.Context, req oauth2.Auth
 		Resources:            append([]string(nil), rec.Resources...),
 		AuthorizationDetails: oauth2.CloneAuthorizationDetails(rec.AuthorizationDetails),
 		Nonce:                rec.Nonce,
+		ACRValues:            append([]string(nil), rec.ACRValues...),
+		MaxAge:               rec.MaxAge,
+		MaxAgeSet:            rec.MaxAgeSet,
 	}, nil
 }
 

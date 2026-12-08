@@ -57,15 +57,28 @@ type TokenGenerator interface {
 	DeviceCode() (string, error)
 }
 
+// AuthenticationRequest carries authorization-time authentication requirements (OIDC / RFC 9470).
+type AuthenticationRequest struct {
+	ClientID  string
+	Scope     Scope
+	State     string
+	ACRValues []string // preference-ordered acr_values
+	MaxAge    *int     // seconds since last active authentication; nil when omitted
+}
+
 // AuthenticationResult is the outcome of resource-owner authentication and consent.
 type AuthenticationResult struct {
 	Subject string
 	Denied  bool
 	// AMR are RFC 8176 Authentication Method Reference values used for this authentication.
 	AMR []string
+	// ACR is the Authentication Context Class Reference satisfied by this authentication.
+	ACR string
+	// AuthTime is when the end-user authenticated; zero means the AS should use its clock.
+	AuthTime time.Time
 }
 
 // ResourceOwnerAuthenticator performs end-user authentication and consent (out of RFC scope).
 type ResourceOwnerAuthenticator interface {
-	Authenticate(ctx context.Context, clientID string, scope Scope, state string) (AuthenticationResult, error)
+	Authenticate(ctx context.Context, req AuthenticationRequest) (AuthenticationResult, error)
 }

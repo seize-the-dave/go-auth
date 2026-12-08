@@ -11,11 +11,12 @@ import (
 	"go-auth/internal/oauth2"
 )
 
-// RFC 6750 section 3 error codes.
+// RFC 6750 section 3 error codes, plus RFC 9470 step-up.
 const (
-	ErrInvalidRequest    = "invalid_request"
-	ErrInvalidToken      = "invalid_token"
-	ErrInsufficientScope = "insufficient_scope"
+	ErrInvalidRequest                 = "invalid_request"
+	ErrInvalidToken                   = "invalid_token"
+	ErrInsufficientScope              = "insufficient_scope"
+	ErrInsufficientUserAuthentication = "insufficient_user_authentication" // RFC 9470
 )
 
 // Error is a Bearer authentication failure suitable for WWW-Authenticate.
@@ -24,6 +25,10 @@ type Error struct {
 	Description string
 	Realm       string
 	Scope       string
+	// ACRValues is a space-separated preference list (RFC 9470).
+	ACRValues string
+	// MaxAge is allowable seconds since authentication when set (RFC 9470).
+	MaxAge *int
 }
 
 func (e *Error) Error() string {
@@ -33,7 +38,7 @@ func (e *Error) Error() string {
 	return e.Code
 }
 
-// WWWAuthenticate returns the RFC 6750 WWW-Authenticate header value.
+// WWWAuthenticate returns the RFC 6750 / RFC 9470 WWW-Authenticate header value.
 func (e *Error) WWWAuthenticate() string {
 	var b strings.Builder
 	b.WriteString(`Bearer`)
@@ -58,7 +63,22 @@ func (e *Error) WWWAuthenticate() string {
 	write("error", e.Code)
 	write("error_description", e.Description)
 	write("scope", e.Scope)
+	write("acr_values", e.ACRValues)
+	if e.MaxAge != nil {
+		write("max_age", fmt.Sprintf("%d", *e.MaxAge))
+	}
 	return b.String()
+}
+
+// StepUpChallenge builds an RFC 9470 insufficient_user_authentication challenge.
+func StepUpChallenge(realm, description, acrValues string, maxAge *int) *Error {
+	return &Error{
+		Code:        ErrInsufficientUserAuthentication,
+		Description: description,
+		Realm:       realm,
+		ACRValues:   acrValues,
+		MaxAge:      maxAge,
+	}
 }
 
 func escapeParam(s string) string {
@@ -146,6 +166,15 @@ func (v *Validator) ValidateAccessToken(ctx context.Context, token string) (oaut
 		}
 		if cid, ok := tok.Claims.Private["client_id"].(string); ok {
 			res.ClientID = cid
+		}
+		if acr, ok := tok.Claims.Private["acr"].(string); ok {
+			res.ACR = acr
+		}
+		switch at := tok.Claims.Private["auth_time"].(type) {
+		case float64:
+			res.AuthTime = int64(at)
+		case int64:
+			res.AuthTime = at
 		}
 		return res, nil
 	}

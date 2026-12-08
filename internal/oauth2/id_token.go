@@ -3,6 +3,7 @@ package oauth2
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"go-auth/internal/jwa"
@@ -37,7 +38,8 @@ func (s KeySetIDTokenSigner) SignIDToken(claims jwt.Claims) (string, error) {
 
 // BuildIDTokenClaims constructs OpenID Connect Core ID Token claims.
 // amr values are normalized before inclusion (RFC 8176 / OIDC Core).
-func BuildIDTokenClaims(issuer, clientID, subject, nonce string, authTime, now, expires time.Time, amr []string) jwt.Claims {
+// acr is included when non-empty (OIDC / RFC 9470).
+func BuildIDTokenClaims(issuer, clientID, subject, nonce string, authTime, now, expires time.Time, amr []string, acr string) jwt.Claims {
 	claims := jwt.Claims{
 		Issuer:    issuer,
 		Subject:   subject,
@@ -54,6 +56,9 @@ func BuildIDTokenClaims(issuer, clientID, subject, nonce string, authTime, now, 
 	}
 	if normalized := NormalizeAMR(amr); len(normalized) > 0 {
 		claims.Private["amr"] = normalized
+	}
+	if acr = strings.TrimSpace(acr); acr != "" {
+		claims.Private["acr"] = acr
 	}
 	return claims
 }

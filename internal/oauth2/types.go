@@ -52,9 +52,9 @@ const (
 
 // Client represents a registered OAuth 2.0 client (RFC 6749 section 2).
 type Client struct {
-	ID           string
-	SecretHash   []byte // empty for public clients
-	Type         ClientType
+	ID         string
+	SecretHash []byte // empty for public clients
+	Type       ClientType
 	// ApplicationType is optional: "native" (RFC 8252) or "web" (RFC 10017).
 	ApplicationType ApplicationType
 	RedirectURIs    []string
@@ -125,8 +125,12 @@ type AuthorizationCode struct {
 	AuthorizationDetails []AuthorizationDetail
 	// Nonce is the OpenID Connect nonce from the authorization request.
 	Nonce string
-	// AuthTime is when the end-user authenticated (OIDC auth_time).
+	// AuthTime is when the end-user authenticated (OIDC auth_time / RFC 9470).
 	AuthTime time.Time
+	// ACR is the Authentication Context Class Reference satisfied (OIDC / RFC 9470).
+	ACR string
+	// MaxAgeSet is true when the authorization request included max_age (forces auth_time).
+	MaxAgeSet bool
 	// AMR are RFC 8176 Authentication Method Reference values from authentication.
 	AMR []string
 }
@@ -149,6 +153,9 @@ type AccessToken struct {
 	AuthorizationDetails []AuthorizationDetail
 	// ActorSubject is the RFC 8693 actor (act.sub) when issued via token exchange.
 	ActorSubject string
+	// AuthTime / ACR convey the authentication event for step-up (RFC 9470 §6).
+	AuthTime time.Time
+	ACR      string
 }
 
 // RefreshToken record for refresh grant (RFC 6749 section 6).
@@ -166,6 +173,9 @@ type RefreshToken struct {
 	ConfirmationX5TS256 string
 	// AuthorizationDetails are RFC 9396 rich authorization details.
 	AuthorizationDetails []AuthorizationDetail
+	// AuthTime / ACR are preserved across refresh (RFC 9470 §6.1).
+	AuthTime time.Time
+	ACR      string
 }
 
 // TokenResponse is a successful token endpoint response (RFC 6749 section 5.1).
@@ -195,6 +205,9 @@ type AuthorizeRequest struct {
 	Request              string                // RFC 9101 JAR request object JWT
 	AuthorizationDetails []AuthorizationDetail // RFC 9396
 	Nonce                string                // OpenID Connect Core
+	ACRValues            []string              // OIDC / RFC 9470 acr_values (preference order)
+	MaxAge               int                   // OIDC / RFC 9470 max_age seconds
+	MaxAgeSet            bool                  // true when max_age was present on the request
 }
 
 // AuthorizeResult is returned after successful resource owner authorization.
@@ -238,6 +251,10 @@ type IntrospectionResult struct {
 	TokenType string
 	Exp       int64
 	Iat       int64
+	// AuthTime is seconds since epoch of the authentication event (RFC 9470 §6.2).
+	AuthTime int64
+	// ACR is the authentication context class reference (RFC 9470 §6.2).
+	ACR string
 	// Confirmation is RFC 7800 cnf (e.g. jkt for DPoP-bound tokens).
 	Confirmation *jwt.Confirmation
 	// AuthorizationDetails are RFC 9396 rich authorization details.

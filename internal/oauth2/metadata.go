@@ -27,6 +27,7 @@ type AuthorizationServerMetadata struct {
 	IntrospectionSigningAlgValuesSupported     []string `json:"introspection_signing_alg_values_supported,omitempty"`
 	DPoPSigningAlgValuesSupported              []string `json:"dpop_signing_alg_values_supported,omitempty"`
 	TLSClientCertificateBoundAccessTokens      bool     `json:"tls_client_certificate_bound_access_tokens,omitempty"`
+	ACRValuesSupported                         []string `json:"acr_values_supported,omitempty"`
 }
 
 // NormalizeIssuer trims a trailing slash and rejects query/fragment (OIDC Discovery / RFC 8414).
@@ -92,6 +93,7 @@ func BuildAuthorizationServerMetadata(issuer string) AuthorizationServerMetadata
 			"ES256", "ES384", "ES512",
 		},
 		TLSClientCertificateBoundAccessTokens: true,
+		ACRValuesSupported:                    SupportedACRValues(),
 		RequestObjectSigningAlgValuesSupported: []string{
 			"RS256", "RS384", "RS512",
 			"ES256", "ES384", "ES512",
@@ -137,6 +139,7 @@ type OpenIDProviderMetadata struct {
 	AuthorizationResponseIssParameterSupported bool     `json:"authorization_response_iss_parameter_supported,omitempty"`
 	DPoPSigningAlgValuesSupported              []string `json:"dpop_signing_alg_values_supported,omitempty"`
 	TLSClientCertificateBoundAccessTokens      bool     `json:"tls_client_certificate_bound_access_tokens,omitempty"`
+	ACRValuesSupported                         []string `json:"acr_values_supported,omitempty"`
 }
 
 // BuildOpenIDProviderMetadata constructs OIDC Discovery 1.0 metadata for the issuer.
@@ -163,7 +166,7 @@ func BuildOpenIDProviderMetadata(issuer string, idTokenAlgs []string) OpenIDProv
 		SubjectTypesSupported:                      []string{"public"},
 		IDTokenSigningAlgValuesSupported:           append([]string(nil), idTokenAlgs...),
 		ScopesSupported:                            as.ScopesSupported,
-		ClaimsSupported:                            []string{"sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "amr"},
+		ClaimsSupported:                            []string{"sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "amr", "acr"},
 		ClaimTypesSupported:                        []string{"normal"},
 		TokenEndpointAuthMethodsSupported:          as.TokenEndpointAuthMethodsSupported,
 		TokenEndpointAuthSigningAlgValuesSupported: signingAlgs,
@@ -176,5 +179,6 @@ func BuildOpenIDProviderMetadata(issuer string, idTokenAlgs []string) OpenIDProv
 		AuthorizationResponseIssParameterSupported: as.AuthorizationResponseIssParameterSupported,
 		DPoPSigningAlgValuesSupported:              as.DPoPSigningAlgValuesSupported,
 		TLSClientCertificateBoundAccessTokens:      as.TLSClientCertificateBoundAccessTokens,
+		ACRValuesSupported:                         as.ACRValuesSupported,
 	}
 }

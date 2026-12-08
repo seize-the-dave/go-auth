@@ -67,6 +67,9 @@ func BuildTokenIntrospectionObject(r IntrospectionResult) map[string]any {
 	if r.Iat != 0 {
 		out["iat"] = r.Iat
 	}
+	if r.Confirmation != nil && !r.Confirmation.Empty() {
+		out["cnf"] = r.Confirmation
+	}
 	return out
 }
 

@@ -78,6 +78,7 @@ func main() {
 		Config:     cfg,
 		Instrument: inst,
 	}
+	dpopReplay := oauth2.NewMemoryDPoPReplayStore()
 	tokenSvc := &service.TokenService{
 		Clients:    clientStore,
 		Codes:      codeStore,
@@ -110,13 +111,14 @@ func main() {
 	}
 
 	srv := &oauthhttp.Server{
-		Authorize: authorizeSvc,
-		Token:     tokenSvc,
-		Device:    deviceSvc,
-		Keys:      keySet,
-		Issuer:    *issuer,
-		Logger:    logger,
-		Inst:      inst,
+		Authorize:  authorizeSvc,
+		Token:      tokenSvc,
+		Device:     deviceSvc,
+		Keys:       keySet,
+		Issuer:     *issuer,
+		DPoPReplay: dpopReplay,
+		Logger:     logger,
+		Inst:       inst,
 	}
 
 	oauthhttp.LogHTTPSWarning(ctx, logger, false)

@@ -73,11 +73,16 @@ func introspectionFromJWT(tok *jwt.Token) oauth2.IntrospectionResult {
 		return oauth2.IntrospectionResult{Active: false}
 	}
 	c := tok.Claims
+	tokenType := "Bearer"
+	if c.Confirmation != nil && c.Confirmation.JKT != "" {
+		tokenType = oauth2.TokenTypeDPoP
+	}
 	res := oauth2.IntrospectionResult{
-		Active:    true,
-		TokenType: "Bearer",
-		Sub:       c.Subject,
-		Username:  c.Subject,
+		Active:       true,
+		TokenType:    tokenType,
+		Sub:          c.Subject,
+		Username:     c.Subject,
+		Confirmation: c.Confirmation,
 	}
 	if c.ExpiresAt != nil && !c.ExpiresAt.IsZero() {
 		res.Exp = c.ExpiresAt.Unix()

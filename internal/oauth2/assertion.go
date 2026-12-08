@@ -47,7 +47,11 @@ type AssertionClaims struct {
 // AssertionValidateOptions configures RFC 7521 common claim checks.
 type AssertionValidateOptions struct {
 	// ExpectedAudiences lists acceptable audience values (issuer, token endpoint, etc.).
+	// Used for authorization grants (RFC 7523 as updated by RFC 10070).
 	ExpectedAudiences []string
+	// RequireSoleAudience when non-empty requires aud to be exactly that single value
+	// (RFC 10070 client authentication: AS issuer identifier only).
+	RequireSoleAudience string
 	// ExpectedIssuer when non-empty must match AssertionClaims.Issuer.
 	ExpectedIssuer string
 	// ExpectedSubject when non-empty must match AssertionClaims.Subject.
@@ -99,7 +103,12 @@ func ValidateAssertionClaims(c AssertionClaims, opts AssertionValidateOptions) e
 	if !c.NotBefore.IsZero() && now.Add(skew).Before(c.NotBefore) {
 		return fail("assertion not yet valid")
 	}
-	if len(opts.ExpectedAudiences) > 0 && !audienceMatches(c.Audience, opts.ExpectedAudiences) {
+	if opts.RequireSoleAudience != "" {
+		want := strings.TrimRight(opts.RequireSoleAudience, "/")
+		if len(c.Audience) != 1 || strings.TrimRight(c.Audience[0], "/") != want {
+			return fail("assertion audience must be the authorization server issuer identifier")
+		}
+	} else if len(opts.ExpectedAudiences) > 0 && !audienceMatches(c.Audience, opts.ExpectedAudiences) {
 		return fail("assertion audience mismatch")
 	}
 	return nil
@@ -199,7 +208,8 @@ func (r *AssertionRegistry) Verify(typeURN, assertion string, purpose AssertionP
 	return claims, nil
 }
 
-// AssertionAudiencesForAS builds the acceptable audience list for this authorization server.
+// AssertionAudiencesForAS builds the acceptable audience list for authorization grants
+// (RFC 7523 as updated by RFC 10070: issuer identifier or token endpoint URL).
 func AssertionAudiencesForAS(issuer, tokenEndpoint string) []string {
 	var out []string
 	if issuer != "" {
@@ -209,6 +219,14 @@ func AssertionAudiencesForAS(issuer, tokenEndpoint string) []string {
 		out = append(out, strings.TrimRight(tokenEndpoint, "/"))
 	}
 	return out
+}
+
+// ClientAuthenticationJWTType is the explicit typ for client authentication JWTs (RFC 10070).
+const ClientAuthenticationJWTType = "client-authentication+jwt"
+
+// IssuerAudience returns the sole client-authentication audience (RFC 10070): the AS issuer.
+func IssuerAudience(issuer string) string {
+	return strings.TrimRight(issuer, "/")
 }
 
 // UsesAssertionClientAuth reports whether the client authenticates with assertions.

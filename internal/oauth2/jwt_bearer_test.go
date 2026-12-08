@@ -80,10 +80,14 @@ func TestClientAssertionJWTProfile(t *testing.T) {
 	payload, _ := json.Marshal(map[string]any{
 		"iss": "client-1",
 		"sub": "client-1",
-		"aud": "https://as.example/token",
+		"aud": "https://as.example",
 		"exp": now.Add(time.Minute).Unix(),
 	})
-	tok, err := jws.Sign(jws.Header{Algorithm: "ES256", KeyID: "c1"}, payload, jwa.ES256, priv)
+	tok, err := jws.Sign(jws.Header{
+		Algorithm: "ES256",
+		KeyID:     "c1",
+		Type:      oauth2.ClientAuthenticationJWTType,
+	}, payload, jwa.ES256, priv)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"strings"
 
 	"go-auth/internal/oauth2"
 )
@@ -80,14 +79,14 @@ func authenticateClientAssertion(ctx context.Context, clients oauth2.ClientStore
 	if assertions == nil {
 		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "assertion client authentication is not configured")
 	}
-	tokenEndpoint := ""
-	if issuer != "" {
-		tokenEndpoint = strings.TrimRight(issuer, "/") + "/token"
+	// RFC 10070: client authentication JWT aud MUST be the AS issuer as its sole value.
+	if issuer == "" {
+		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "issuer is required for assertion client authentication")
 	}
 	claims, err := assertions.Verify(req.ClientAssertionType, req.ClientAssertion, oauth2.AssertionForClientAuth, oauth2.AssertionValidateOptions{
-		ExpectedAudiences: oauth2.AssertionAudiencesForAS(issuer, tokenEndpoint),
-		RequireSubject:    true,
-		InvalidCode:       oauth2.ErrInvalidClient,
+		RequireSoleAudience: oauth2.IssuerAudience(issuer),
+		RequireSubject:      true,
+		InvalidCode:         oauth2.ErrInvalidClient,
 	})
 	if err != nil {
 		// Normalize profile errors to invalid_client for client authentication.

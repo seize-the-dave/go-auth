@@ -1,6 +1,8 @@
 package http_test
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -9,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"go-auth/internal/jwa"
 	"go-auth/internal/oauth2"
 	"go-auth/internal/oauth2/service"
 	oauthhttp "go-auth/internal/oauth2/transport/http"
@@ -197,9 +200,18 @@ func newTestServer(t *testing.T) (*httptest.Server, string) {
 		Clock:     oauth2.RealClock{},
 		Config:    cfg,
 	}
+	priv, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ks := jwa.NewKeySet()
+	if err := ks.Add(jwa.Key{ID: "test-sig", Algorithm: "RS256", Private: priv}); err != nil {
+		t.Fatal(err)
+	}
 	httpSrv := &oauthhttp.Server{
 		Authorize: authorizeSvc,
 		Token:     tokenSvc,
+		Keys:      ks,
 		Issuer:    "https://as.example.com",
 	}
 	return httptest.NewServer(httpSrv.Handler()), secret

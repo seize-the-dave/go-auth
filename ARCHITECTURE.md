@@ -41,6 +41,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 9068 JWT access tokens | Per-client `access_token_format=jwt`; `typ=at+jwt` via `jwa.KeySet`; claims `iss`/`sub`/`aud`/`exp`/`iat`/`client_id`/`scope`/`jti` |
 | RFC 8707 Resource Indicators | `resource` on authorize/token/device; audience-restricted JWT/`aud` on introspection |
 | RFC 6750 Bearer token usage | `pkg/oauth2/bearer` for resource servers: parse header, validate opaque/JWT, `WWW-Authenticate` |
+| RFC 9701 JWT introspection response | `Accept: application/token-introspection+jwt`; signed response with `token_introspection` claim |
 
 ## Security
 

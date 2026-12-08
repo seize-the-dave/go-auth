@@ -14,6 +14,9 @@ const HeaderTypeJWT = "JWT"
 // HeaderTypeAccessToken is the JWT access token type (RFC 9068 section 2.1).
 const HeaderTypeAccessToken = "at+jwt"
 
+// HeaderTypeTokenIntrospection is the JWT introspection response type (RFC 9701).
+const HeaderTypeTokenIntrospection = "token-introspection+jwt"
+
 // Header is a JOSE Header for JWT compact serialization (RFC 7519 section 5).
 // Cryptographic verification is out of scope for this package (see RFC 7515 / 7518).
 type Header struct {

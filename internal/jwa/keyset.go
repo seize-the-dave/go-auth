@@ -93,6 +93,22 @@ func (s *KeySet) Remove(kid string) error {
 	return nil
 }
 
+// Algorithms returns the distinct JOSE algorithms present in the set.
+func (s *KeySet) Algorithms() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	seen := make(map[string]struct{}, len(s.keys))
+	out := make([]string, 0, len(s.keys))
+	for _, k := range s.keys {
+		if _, ok := seen[k.Algorithm]; ok {
+			continue
+		}
+		seen[k.Algorithm] = struct{}{}
+		out = append(out, k.Algorithm)
+	}
+	return out
+}
+
 // SigningKey returns the active signing key.
 func (s *KeySet) SigningKey() (Key, error) {
 	s.mu.RLock()

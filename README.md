@@ -67,6 +67,10 @@ Authorization redirects include `iss` matching that issuer (RFC 9207). Clients t
 
 `GET /.well-known/jwks.json` returns the public JWK Set (RFC 7517) for offline JWT verification.
 
+### JWT introspection responses (RFC 9701)
+
+Send `Accept: application/token-introspection+jwt` to `/introspect` to receive a signed JWT (`typ=token-introspection+jwt`) instead of plain JSON. Metadata advertises `introspection_signing_alg_values_supported` when signing keys are configured.
+
 ### Resource server Bearer validation (RFC 6750)
 
 Resource servers can validate access tokens with [`pkg/oauth2/bearer`](pkg/oauth2/bearer): parse `Authorization: Bearer`, look up opaque tokens in a `TokenStore` (and optionally verify JWT access tokens), and emit RFC 6750 `WWW-Authenticate` challenges on 401.

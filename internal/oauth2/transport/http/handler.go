@@ -186,10 +186,36 @@ func (s *Server) handleIntrospect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json;charset=UTF-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
+	if wantsJWTIntrospectionResponse(r.Header.Get("Accept")) {
+		clientID := basicID
+		if clientID == "" {
+			clientID = req.ClientID
+		}
+		compact, errSign := oauth2.SignTokenIntrospectionJWT(
+			s.Keys,
+			s.issuerFromRequest(r),
+			clientID,
+			s.Token.Clock.Now(),
+			result,
+		)
+		if errSign != nil {
+			writeTokenError(w, oauth2.NewError(oauth2.ErrServerError, "failed to sign introspection JWT"), false)
+			return
+		}
+		w.Header().Set("Content-Type", oauth2.MediaTypeTokenIntrospectionJWT)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(compact))
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json;charset=UTF-8")
 	_ = writeJSON(w, introspectionResponseJSON(result))
+}
+
+func wantsJWTIntrospectionResponse(accept string) bool {
+	return strings.Contains(strings.ToLower(accept), oauth2.MediaTypeTokenIntrospectionJWT)
 }
 
 func parseFormRequest(r *http.Request) (url.Values, error) {

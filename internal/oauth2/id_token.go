@@ -1,0 +1,55 @@
+package oauth2
+
+import (
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"go-auth/internal/jwa"
+	"go-auth/internal/jws"
+	"go-auth/internal/jwt"
+)
+
+// ScopeOpenID is the OpenID Connect scope that requests an ID Token.
+const ScopeOpenID = "openid"
+
+// IDTokenSigner signs OpenID Connect ID Tokens.
+type IDTokenSigner interface {
+	SignIDToken(claims jwt.Claims) (compact string, err error)
+}
+
+// KeySetIDTokenSigner signs ID Tokens with typ=JWT.
+type KeySetIDTokenSigner struct {
+	Keys *jwa.KeySet
+}
+
+// SignIDToken implements IDTokenSigner.
+func (s KeySetIDTokenSigner) SignIDToken(claims jwt.Claims) (string, error) {
+	if s.Keys == nil {
+		return "", fmt.Errorf("oauth2: id token key set is nil")
+	}
+	payload, err := json.Marshal(claims)
+	if err != nil {
+		return "", fmt.Errorf("oauth2: encode id token claims: %w", err)
+	}
+	return s.Keys.SignCompact(jws.Header{Type: jwt.HeaderTypeJWT}, payload)
+}
+
+// BuildIDTokenClaims constructs OpenID Connect Core ID Token claims.
+func BuildIDTokenClaims(issuer, clientID, subject, nonce string, authTime, now, expires time.Time) jwt.Claims {
+	claims := jwt.Claims{
+		Issuer:    issuer,
+		Subject:   subject,
+		Audience:  jwt.Audience{clientID},
+		ExpiresAt: jwt.NewNumericDate(expires),
+		IssuedAt:  jwt.NewNumericDate(now),
+		Private:   map[string]any{},
+	}
+	if !authTime.IsZero() {
+		claims.Private["auth_time"] = authTime.UTC().Unix()
+	}
+	if nonce != "" {
+		claims.Private["nonce"] = nonce
+	}
+	return claims
+}

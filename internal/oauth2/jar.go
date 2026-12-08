@@ -78,6 +78,9 @@ func ExpandRequestObject(requestJWT string, client *Client, issuer string, now t
 	if v, ok := claimString(claims, "state"); ok {
 		out.State = v
 	}
+	if v, ok := claimString(claims, "nonce"); ok {
+		out.Nonce = v
+	}
 	if v, ok := claimString(claims, "code_challenge"); ok {
 		out.CodeChallenge = v
 	}
@@ -113,7 +116,7 @@ func MergeJARRequest(outer, fromJWT AuthorizeRequest) (AuthorizeRequest, error) 
 	if outer.ClientID != "" && outer.ClientID != fromJWT.ClientID {
 		return AuthorizeRequest{}, NewError(ErrInvalidRequest, "client_id mismatch")
 	}
-	if outer.RedirectURI != "" || len(outer.Scope) > 0 || outer.State != "" ||
+	if outer.RedirectURI != "" || len(outer.Scope) > 0 || outer.State != "" || outer.Nonce != "" ||
 		outer.CodeChallenge != "" || outer.CodeChallengeMethod != "" || len(outer.Resources) > 0 {
 		return AuthorizeRequest{}, NewError(ErrInvalidRequest, "authorization parameters must not be mixed with request")
 	}

@@ -20,6 +20,9 @@ const (
 	ErrAccessDenied            ErrorCode = "access_denied"
 	ErrServerError             ErrorCode = "server_error"
 	ErrTemporarilyUnavailable  ErrorCode = "temporarily_unavailable"
+	// ErrInvalidToken / ErrInsufficientScope are used by protected resource endpoints (RFC 6750 / OIDC UserInfo).
+	ErrInvalidToken      ErrorCode = "invalid_token"
+	ErrInsufficientScope ErrorCode = "insufficient_scope"
 )
 
 // Error is an RFC 6749 protocol error with optional description and URI.
@@ -44,8 +47,10 @@ func (e *Error) Unwrap() error {
 // HTTPStatus returns the appropriate HTTP status for token/authorize error responses.
 func (e *Error) HTTPStatus() int {
 	switch e.Code {
-	case ErrInvalidClient:
+	case ErrInvalidClient, ErrInvalidToken:
 		return http.StatusUnauthorized
+	case ErrInsufficientScope:
+		return http.StatusForbidden
 	case ErrInvalidGrant, ErrUnauthorizedClient, ErrUnsupportedGrantType, ErrInvalidScope, ErrInvalidTarget, ErrInvalidDPoPProof, ErrUseDPoPNonce, ErrInvalidAuthorizationDetails:
 		return http.StatusBadRequest
 	case ErrInvalidRequest, ErrUnsupportedResponseType:

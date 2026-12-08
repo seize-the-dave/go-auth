@@ -119,6 +119,10 @@ type AuthorizationCode struct {
 	PKCE *PKCE
 	// AuthorizationDetails are RFC 9396 rich authorization details.
 	AuthorizationDetails []AuthorizationDetail
+	// Nonce is the OpenID Connect nonce from the authorization request.
+	Nonce string
+	// AuthTime is when the end-user authenticated (OIDC auth_time).
+	AuthTime time.Time
 }
 
 // AccessToken record stored server-side; plain token is returned once to the client.
@@ -167,6 +171,8 @@ type TokenResponse struct {
 	Scope        string
 	// IssuedTokenType is required for RFC 8693 token exchange responses.
 	IssuedTokenType string
+	// IDToken is the OpenID Connect ID Token (when scope includes openid).
+	IDToken string
 }
 
 // AuthorizeRequest holds validated authorization endpoint parameters.
@@ -182,6 +188,7 @@ type AuthorizeRequest struct {
 	RequestURI           string                // RFC 9126 PAR / RFC 9101 JAR
 	Request              string                // RFC 9101 JAR request object JWT
 	AuthorizationDetails []AuthorizationDetail // RFC 9396
+	Nonce                string                // OpenID Connect Core
 }
 
 // AuthorizeResult is returned after successful resource owner authorization.

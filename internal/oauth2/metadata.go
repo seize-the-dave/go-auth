@@ -78,5 +78,44 @@ func BuildAuthorizationServerMetadata(issuer string) AuthorizationServerMetadata
 			"account_information",
 			"openid_credential",
 		},
+		ScopesSupported: []string{ScopeOpenID, "profile", "email", "offline_access"},
+	}
+}
+
+// OpenIDProviderMetadata is OpenID Connect Discovery 1.0 provider metadata.
+type OpenIDProviderMetadata struct {
+	Issuer                            string   `json:"issuer"`
+	AuthorizationEndpoint             string   `json:"authorization_endpoint"`
+	TokenEndpoint                     string   `json:"token_endpoint"`
+	UserInfoEndpoint                  string   `json:"userinfo_endpoint"`
+	JWKSURI                           string   `json:"jwks_uri"`
+	ResponseTypesSupported            []string `json:"response_types_supported"`
+	SubjectTypesSupported             []string `json:"subject_types_supported"`
+	IDTokenSigningAlgValuesSupported  []string `json:"id_token_signing_alg_values_supported"`
+	ScopesSupported                   []string `json:"scopes_supported"`
+	ClaimsSupported                   []string `json:"claims_supported"`
+	TokenEndpointAuthMethodsSupported []string `json:"token_endpoint_auth_methods_supported"`
+	CodeChallengeMethodsSupported     []string `json:"code_challenge_methods_supported,omitempty"`
+}
+
+// BuildOpenIDProviderMetadata constructs OIDC discovery metadata for the issuer.
+func BuildOpenIDProviderMetadata(issuer string, idTokenAlgs []string) OpenIDProviderMetadata {
+	as := BuildAuthorizationServerMetadata(issuer)
+	if len(idTokenAlgs) == 0 {
+		idTokenAlgs = []string{"RS256", "ES256"}
+	}
+	return OpenIDProviderMetadata{
+		Issuer:                            as.Issuer,
+		AuthorizationEndpoint:             as.AuthorizationEndpoint,
+		TokenEndpoint:                     as.TokenEndpoint,
+		UserInfoEndpoint:                  as.Issuer + "/userinfo",
+		JWKSURI:                           as.JWKSURI,
+		ResponseTypesSupported:            as.ResponseTypesSupported,
+		SubjectTypesSupported:             []string{"public"},
+		IDTokenSigningAlgValuesSupported:  idTokenAlgs,
+		ScopesSupported:                   as.ScopesSupported,
+		ClaimsSupported:                   []string{"sub", "iss", "aud", "exp", "iat", "auth_time", "nonce"},
+		TokenEndpointAuthMethodsSupported: as.TokenEndpointAuthMethodsSupported,
+		CodeChallengeMethodsSupported:     as.CodeChallengeMethodsSupported,
 	}
 }

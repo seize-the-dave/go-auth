@@ -111,6 +111,7 @@ func main() {
 			},
 		},
 		Assertions: assertions,
+		IDTokens:   oauth2.KeySetIDTokenSigner{Keys: keySet},
 	}
 	deviceSvc := &service.DeviceService{
 		Clients:    clientStore,

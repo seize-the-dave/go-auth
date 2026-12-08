@@ -1,6 +1,8 @@
 package http_test
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"go-auth/internal/jwa"
 	"go-auth/internal/oauth2"
 	"go-auth/internal/oauth2/service"
 	oauthhttp "go-auth/internal/oauth2/transport/http"
@@ -156,6 +159,14 @@ func newPublicHandler(t *testing.T) http.Handler {
 		Clock:   oauth2.RealClock{},
 		Config:  cfg,
 	}
+	priv, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ks := jwa.NewKeySet()
+	if err := ks.Add(jwa.Key{ID: "pkce-sig", Algorithm: "RS256", Private: priv}); err != nil {
+		t.Fatal(err)
+	}
 	tokenSvc := &service.TokenService{
 		Clients:   clientStore,
 		Codes:     codeStore,
@@ -163,8 +174,10 @@ func newPublicHandler(t *testing.T) http.Handler {
 		Generator: gen,
 		Clock:     oauth2.RealClock{},
 		Config:    cfg,
+		Issuer:    "https://as.example.com",
+		IDTokens:  oauth2.KeySetIDTokenSigner{Keys: ks},
 	}
-	return (&oauthhttp.Server{Authorize: authorizeSvc, Token: tokenSvc}).Handler()
+	return (&oauthhttp.Server{Authorize: authorizeSvc, Token: tokenSvc, Issuer: "https://as.example.com", Keys: ks}).Handler()
 }
 
 func mustCodeFromLocation(t *testing.T, loc string) string {

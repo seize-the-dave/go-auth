@@ -57,6 +57,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 7523 JWT Bearer | `JWTBearerGrantProfile` (trusted issuer JWKS) + `ClientAssertionJWTProfile` (`private_key_jwt` via client JWKS); `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` |
 | RFC 7522 SAML 2.0 Bearer | `SAML2BearerGrantProfile` + `ClientAssertionSAML2Profile`; base64url Assertion XML; XML-DSig via trusted IdP certs; bearer SubjectConfirmation + Recipient |
 | RFC 8693 Token Exchange | `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`; validate `subject_token`/`actor_token`; `resource`/`audience`/`scope`; response `issued_token_type`; JWT `act` claim |
+| OpenID Connect Core 1.0 | `openid` scope → ID Token on code exchange (`iss`/`sub`/`aud`/`exp`/`iat`/`auth_time`/`nonce`); `GET/POST /userinfo`; `/.well-known/openid-configuration` |
 | RFC 10070 Assertion aud | Client-auth JWT `aud` must be sole AS issuer; grants may use issuer or token endpoint; `typ=client-authentication+jwt` accepted (missing typ allowed) |
 
 ## JWT Best Current Practices (RFC 8725)

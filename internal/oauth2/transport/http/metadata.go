@@ -29,3 +29,13 @@ func (s *Server) handleAuthorizationServerMetadata(w http.ResponseWriter, r *htt
 	w.Header().Set("Content-Type", "application/json")
 	_ = writeJSON(w, meta)
 }
+
+func (s *Server) handleOpenIDConfiguration(w http.ResponseWriter, r *http.Request) {
+	var algs []string
+	if s.Keys != nil {
+		algs = s.Keys.Algorithms()
+	}
+	meta := oauth2.BuildOpenIDProviderMetadata(s.issuerFromRequest(r), algs)
+	w.Header().Set("Content-Type", "application/json")
+	_ = writeJSON(w, meta)
+}

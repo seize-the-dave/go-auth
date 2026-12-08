@@ -51,6 +51,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /device", s.wrap(s.handleDeviceVerification))
 	mux.Handle("POST /device", s.wrap(s.handleDeviceVerification))
 	mux.Handle("POST /par", s.wrap(s.handlePAR))
+	mux.Handle("GET /userinfo", s.wrap(s.handleUserInfo))
+	mux.Handle("POST /userinfo", s.wrap(s.handleUserInfo))
+	mux.Handle("GET /.well-known/openid-configuration", s.wrap(s.handleOpenIDConfiguration))
 
 	h := http.Handler(mux)
 	for i := len(s.Middleware) - 1; i >= 0; i-- {
@@ -87,6 +90,7 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		Resources:           params["resource"],
 		RequestURI:          params.Get("request_uri"),
 		Request:             params.Get("request"),
+		Nonce:               params.Get("nonce"),
 	}
 	if raw := params.Get("authorization_details"); raw != "" {
 		details, errDetails := oauth2.ParseAuthorizationDetails(raw)

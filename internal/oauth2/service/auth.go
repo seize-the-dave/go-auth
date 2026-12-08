@@ -151,6 +151,8 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		ExpiresAt:            now.Add(s.Config.AuthorizationCodeTTL),
 		PKCE:                 pkce,
 		AuthorizationDetails: oauth2.CloneAuthorizationDetails(req.AuthorizationDetails),
+		Nonce:                req.Nonce,
+		AuthTime:             now,
 	}
 	if err := s.Codes.SaveCode(ctx, code, rec); err != nil {
 		recordSpanError(span, err)
@@ -201,6 +203,7 @@ func (s *AuthorizeService) expandRequestURI(ctx context.Context, req oauth2.Auth
 		CodeChallengeMethod:  rec.CodeChallengeMethod,
 		Resources:            append([]string(nil), rec.Resources...),
 		AuthorizationDetails: oauth2.CloneAuthorizationDetails(rec.AuthorizationDetails),
+		Nonce:                rec.Nonce,
 	}, nil
 }
 

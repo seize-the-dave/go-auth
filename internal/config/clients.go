@@ -1,0 +1,144 @@
+// Package config loads authorization server configuration.
+package config
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+
+	"go-auth/internal/oauth2"
+	"go-auth/internal/store/memory"
+)
+
+// ClientsFile is the on-disk client registry schema.
+type ClientsFile struct {
+	Clients []ClientEntry `json:"clients"`
+}
+
+// ClientEntry is one OAuth client in a clients file.
+type ClientEntry struct {
+	ClientID      string   `json:"client_id"`
+	ClientSecret  string   `json:"client_secret,omitempty"`
+	Type          string   `json:"type"`
+	RedirectURIs  []string `json:"redirect_uris"`
+	GrantTypes    []string `json:"grant_types"`
+	Scopes        []string `json:"scopes"`
+	ScopesString  string   `json:"scopes_string,omitempty"` // alternative: space-delimited
+}
+
+// LoadClientStore reads a JSON clients file into an in-memory ClientStore.
+func LoadClientStore(path string) (*memory.ClientStore, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read clients file: %w", err)
+	}
+	var file ClientsFile
+	if err := json.Unmarshal(b, &file); err != nil {
+		return nil, fmt.Errorf("parse clients file: %w", err)
+	}
+	if len(file.Clients) == 0 {
+		return nil, fmt.Errorf("clients file: at least one client is required")
+	}
+	store := memory.NewClientStore()
+	seen := make(map[string]struct{}, len(file.Clients))
+	for i, entry := range file.Clients {
+		client, err := entry.toClient()
+		if err != nil {
+			return nil, fmt.Errorf("clients[%d]: %w", i, err)
+		}
+		if _, dup := seen[client.ID]; dup {
+			return nil, fmt.Errorf("clients[%d]: duplicate client_id %q", i, client.ID)
+		}
+		seen[client.ID] = struct{}{}
+		store.Register(client)
+	}
+	return store, nil
+}
+
+func (e *ClientEntry) toClient() (*oauth2.Client, error) {
+	if e.ClientID == "" {
+		return nil, fmt.Errorf("client_id is required")
+	}
+	ctype, err := parseClientType(e.Type)
+	if err != nil {
+		return nil, err
+	}
+	grants, err := parseGrantTypes(e.GrantTypes)
+	if err != nil {
+		return nil, err
+	}
+	scope := parseScopes(e.Scopes, e.ScopesString)
+	if len(scope) == 0 {
+		return nil, fmt.Errorf("scopes are required")
+	}
+	if grants.has(oauth2.GrantAuthorizationCode) && len(e.RedirectURIs) == 0 {
+		return nil, fmt.Errorf("redirect_uris required for authorization_code grant")
+	}
+	var secretHash []byte
+	switch ctype {
+	case oauth2.ClientConfidential:
+		if e.ClientSecret == "" {
+			return nil, fmt.Errorf("client_secret is required for confidential clients")
+		}
+		secretHash = oauth2.HashToken(e.ClientSecret)
+	case oauth2.ClientPublic:
+		if e.ClientSecret != "" {
+			return nil, fmt.Errorf("public clients must not have client_secret")
+		}
+	}
+	return &oauth2.Client{
+		ID:           e.ClientID,
+		SecretHash:   secretHash,
+		Type:         ctype,
+		RedirectURIs: append([]string(nil), e.RedirectURIs...),
+		GrantTypes:   grants,
+		Scopes:       scope,
+	}, nil
+}
+
+func parseClientType(s string) (oauth2.ClientType, error) {
+	switch oauth2.ClientType(strings.TrimSpace(s)) {
+	case oauth2.ClientConfidential:
+		return oauth2.ClientConfidential, nil
+	case oauth2.ClientPublic:
+		return oauth2.ClientPublic, nil
+	default:
+		return "", fmt.Errorf("invalid type %q", s)
+	}
+}
+
+type grantList []oauth2.GrantType
+
+func (g grantList) has(gt oauth2.GrantType) bool {
+	for _, x := range g {
+		if x == gt {
+			return true
+		}
+	}
+	return false
+}
+
+func parseGrantTypes(in []string) (grantList, error) {
+	if len(in) == 0 {
+		return nil, fmt.Errorf("grant_types are required")
+	}
+	out := make(grantList, 0, len(in))
+	for _, raw := range in {
+		gt := oauth2.GrantType(strings.TrimSpace(raw))
+		switch gt {
+		case oauth2.GrantAuthorizationCode, oauth2.GrantClientCredentials, oauth2.GrantRefreshToken:
+			out = append(out, gt)
+		default:
+			return nil, fmt.Errorf("unsupported grant_type %q", raw)
+		}
+	}
+	return out, nil
+}
+
+func parseScopes(list []string, spaceDelimited string) oauth2.Scope {
+	if len(list) > 0 {
+		return oauth2.ParseScope(strings.Join(list, " "))
+	}
+	return oauth2.ParseScope(spaceDelimited)
+}

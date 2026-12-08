@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"go-auth/internal/config"
 	"go-auth/internal/oauth2"
 	"go-auth/internal/oauth2/service"
 	oauthhttp "go-auth/internal/oauth2/transport/http"
@@ -18,9 +19,12 @@ import (
 	"go-auth/internal/telemetry"
 )
 
+const defaultClientsFile = "configs/clients.example.json"
+
 func main() {
 	addr := flag.String("addr", ":8080", "HTTP listen address")
 	issuer := flag.String("issuer", "http://localhost:8080", "authorization server issuer URL (RFC 8414)")
+	clientsFile := flag.String("clients-file", envOr(defaultClientsFile, "GO_AUTH_CLIENTS_FILE"), "path to JSON OAuth clients config")
 	flag.Parse()
 
 	ctx := context.Background()
@@ -38,11 +42,15 @@ func main() {
 	logger := slog.New(telemetry.TraceHandler(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	slog.SetDefault(logger)
 
-	clientStore := memory.NewClientStore()
+	clientStore, err := config.LoadClientStore(*clientsFile)
+	if err != nil {
+		logger.Error("load clients", "file", *clientsFile, "error", err)
+		os.Exit(1)
+	}
+	logger.Info("loaded oauth clients", "file", *clientsFile)
+
 	codeStore := memory.NewCodeStore()
 	tokenStore := memory.NewTokenStore()
-
-	seedDemoClient(clientStore)
 
 	cfg := oauth2.DefaultConfig()
 	gen := oauth2.DefaultTokenGenerator{}
@@ -101,19 +109,9 @@ func main() {
 	_ = httpServer.Shutdown(shutdownCtx)
 }
 
-func seedDemoClient(store *memory.ClientStore) {
-	secret := "demo-secret"
-	store.Register(&oauth2.Client{
-		ID:           "demo-client",
-		SecretHash:   oauth2.HashToken(secret),
-		Type:         oauth2.ClientConfidential,
-		RedirectURIs: []string{"http://localhost:9000/callback"},
-		GrantTypes: []oauth2.GrantType{
-			oauth2.GrantAuthorizationCode,
-			oauth2.GrantClientCredentials,
-			oauth2.GrantRefreshToken,
-		},
-		Scopes: oauth2.ParseScope("openid profile"),
-	})
-	slog.Info("seeded demo client", "client_id", "demo-client", "client_secret", secret, "redirect_uri", "http://localhost:9000/callback")
+func envOr(defaultVal, key string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return defaultVal
 }

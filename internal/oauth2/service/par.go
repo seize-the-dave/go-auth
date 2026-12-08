@@ -19,6 +19,8 @@ type PARService struct {
 	Clock      oauth2.Clock
 	Config     oauth2.ServerConfig
 	Instrument *telemetry.Instrumentation
+	// Issuer is used as JAR request-object audience (RFC 9101).
+	Issuer string
 }
 
 // PARRequest is a pushed authorization request including client authentication material.
@@ -50,7 +52,21 @@ func (s *PARService) Push(ctx context.Context, req PARRequest, basicID, basicSec
 		return nil, err
 	}
 
-	if err := validateAuthorizeParams(client, req.AuthorizeRequest); err != nil {
+	authz := req.AuthorizeRequest
+	if authz.Request != "" {
+		fromJWT, errJAR := oauth2.ExpandRequestObject(authz.Request, client, s.Issuer, s.Clock.Now())
+		if errJAR != nil {
+			recordSpanError(span, errJAR)
+			return nil, errJAR
+		}
+		authz, err = oauth2.MergeJARRequest(authz, fromJWT)
+		if err != nil {
+			recordSpanError(span, err)
+			return nil, err
+		}
+	}
+
+	if err := validateAuthorizeParams(client, authz); err != nil {
 		recordSpanError(span, err)
 		return nil, err
 	}
@@ -65,15 +81,15 @@ func (s *PARService) Push(ctx context.Context, req PARRequest, basicID, basicSec
 		recordSpanError(span, err)
 		return nil, oauth2.NewError(oauth2.ErrServerError, "failed to issue request_uri")
 	}
-	resources, _ := oauth2.ParseResourceIndicators(req.Resources)
+	resources, _ := oauth2.ParseResourceIndicators(authz.Resources)
 	rec := &oauth2.PushedAuthorizationRequest{
 		ClientID:            client.ID,
-		ResponseType:        req.ResponseType,
-		RedirectURI:         req.RedirectURI,
-		Scope:               req.Scope,
-		State:               req.State,
-		CodeChallenge:       req.CodeChallenge,
-		CodeChallengeMethod: req.CodeChallengeMethod,
+		ResponseType:        authz.ResponseType,
+		RedirectURI:         authz.RedirectURI,
+		Scope:               authz.Scope,
+		State:               authz.State,
+		CodeChallenge:       authz.CodeChallenge,
+		CodeChallengeMethod: authz.CodeChallengeMethod,
 		Resources:           resources,
 		ExpiresAt:           now.Add(ttl),
 	}

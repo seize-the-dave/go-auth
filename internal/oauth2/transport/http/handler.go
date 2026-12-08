@@ -86,6 +86,7 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		CodeChallengeMethod: params.Get("code_challenge_method"),
 		Resources:           params["resource"],
 		RequestURI:          params.Get("request_uri"),
+		Request:             params.Get("request"),
 	}
 
 	result, err := s.Authorize.Authorize(r.Context(), req)

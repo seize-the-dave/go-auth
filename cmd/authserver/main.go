@@ -79,6 +79,7 @@ func main() {
 		Clock:      clock,
 		Config:     cfg,
 		Instrument: inst,
+		Issuer:     *issuer,
 	}
 	parSvc := &service.PARService{
 		Clients:    clientStore,
@@ -86,6 +87,7 @@ func main() {
 		Clock:      clock,
 		Config:     cfg,
 		Instrument: inst,
+		Issuer:     *issuer,
 	}
 	dpopReplay := oauth2.NewMemoryDPoPReplayStore()
 	tokenSvc := &service.TokenService{

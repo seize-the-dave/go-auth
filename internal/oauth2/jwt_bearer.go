@@ -103,6 +103,11 @@ func (p *ClientAssertionJWTProfile) Verify(assertion string, purpose AssertionPu
 	if err != nil {
 		return AssertionClaims{}, NewError(ErrInvalidClient, "invalid client assertion signature")
 	}
+	// RFC 10070: typ SHOULD be client-authentication+jwt; do not reject missing typ,
+	// but reject incompatible explicit types.
+	if typ := compact.Header.Type; typ != "" && typ != ClientAuthenticationJWTType && typ != "JWT" {
+		return AssertionClaims{}, NewError(ErrInvalidClient, "unexpected client assertion typ")
+	}
 	return claimsFromJWTPayload(compact.Payload, ErrInvalidClient)
 }
 

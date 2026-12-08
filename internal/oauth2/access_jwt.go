@@ -47,8 +47,14 @@ func (v *KeySetJWTVerifier) Verify(token string) (*jwt.Token, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := tok.Validate(v.Validate); err != nil {
+	opts := v.Validate
+	opts.RejectUnsecured = true
+	if err := tok.Validate(opts); err != nil {
 		return nil, err
+	}
+	// RFC 9068 / RFC 8725: prefer at+jwt and never treat introspection JWTs as access tokens.
+	if typ := tok.Header.Type; typ != "" && typ != jwt.HeaderTypeAccessToken && typ != jwt.HeaderTypeJWT {
+		return nil, fmt.Errorf("%w: unexpected typ %q", jwt.ErrInvalidToken, typ)
 	}
 	return tok, nil
 }

@@ -26,7 +26,12 @@ func (v *Verifier) Verify(tokenString string) (*Token, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := tok.Validate(v.Validate); err != nil {
+	opts := v.Validate
+	// RFC 8725: reject alg=none unless explicitly allowed.
+	if !v.AllowNone {
+		opts.RejectUnsecured = true
+	}
+	if err := tok.Validate(opts); err != nil {
 		return nil, err
 	}
 	return tok, nil

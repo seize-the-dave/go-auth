@@ -94,6 +94,7 @@ func main() {
 			Validate: jwt.ValidateOptions{
 				ExpectedIssuer:    *issuer,
 				RequireExpiration: true,
+				RejectUnsecured:   true,
 			},
 		},
 	}

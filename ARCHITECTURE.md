@@ -10,7 +10,8 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | Use cases | `internal/oauth2/service` | Authorize and token grants |
 | Domain | `internal/oauth2` | Types, scopes, errors, interfaces |
 | JWT | `internal/jwt` | RFC 7519 claims, compact serialization, claim validation |
-| JWS | `internal/jws` | RFC 7515 compact sign/verify; HS256/384/512 (more algs via RFC 7518) |
+| JWS | `internal/jws` | RFC 7515 compact sign/verify; HS256/384/512 |
+| JWA | `internal/jwa` | RFC 7518 RS*/ES*, key generation, rotatable `KeySet` (kid/alg → key) |
 | Storage | `internal/store/memory` | In-memory clients, codes, tokens |
 | Observability | `internal/telemetry` | OpenTelemetry traces, metrics, log correlation |
 
@@ -33,6 +34,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 8628 Device authorization grant | `POST /device_authorization`, `GET/POST /device`, device_code grant on `/token` |
 | RFC 7519 JSON Web Token (JWT) | `internal/jwt` claims set, base64url compact form, `exp`/`nbf` validation |
 | RFC 7515 JSON Web Signature (JWS) | `internal/jws` compact sign/verify; `alg=none` rejected by default; JWT introspection path |
+| RFC 7518 JSON Web Algorithms (JWA) | `internal/jwa` RS256/ES256 (and RS*/ES* family), keygen, `KeySet` rotation hooks |
 
 ## Security
 
@@ -42,6 +44,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 - Authorization code replay revokes previously issued tokens for that code.
 - Redirect URIs require an exact match.
 - JWS verification rejects `alg=none` unless explicitly allowed; introspection can verify JWT access tokens when `JWTAccess` is configured.
+- Prefer asymmetric JWA algorithms (RS*/ES*) for multi-party JWT validation; treat HS* as explicitly configured shared-secret only.
 
 ## Extension points
 

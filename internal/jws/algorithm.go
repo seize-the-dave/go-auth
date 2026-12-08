@@ -1,8 +1,7 @@
 package jws
 
 // Algorithm is a JWS signing algorithm (names from RFC 7518).
-// Additional algorithms (RSA/ECDSA) belong with RFC 7518 work; HS* is included
-// here so RFC 7515 sign/verify is usable and testable.
+// HS* live here for compact JWS tests; RSA/ECDSA and key-set helpers are in package jwa.
 type Algorithm interface {
 	// Name returns the JOSE "alg" Identifier (e.g. "HS256").
 	Name() string

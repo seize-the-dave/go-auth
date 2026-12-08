@@ -148,6 +148,9 @@ func validateAuthorizeParams(client *oauth2.Client, req oauth2.AuthorizeRequest)
 	if oauth2.PKCERequired(client) && pkce == nil {
 		return oauth2.NewError(oauth2.ErrInvalidRequest, "code_challenge is required for public clients")
 	}
+	if pkce != nil && oauth2.RequirePKCES256(client) && pkce.Method != oauth2.CodeChallengeS256 {
+		return oauth2.NewError(oauth2.ErrInvalidRequest, "code_challenge_method S256 is required for this client")
+	}
 	return nil
 }
 

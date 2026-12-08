@@ -93,6 +93,22 @@ func unreservedChallengeFormat(s string) bool {
 }
 
 // PKCERequired reports whether authorization code flow must include PKCE for this client.
+// Public clients (including native and browser-based public apps) require PKCE
+// (RFC 7636, RFC 8252 §8.1, RFC 10017).
 func PKCERequired(client *Client) bool {
 	return client != nil && client.Type == ClientPublic
+}
+
+// RequirePKCES256 reports whether plain PKCE must be rejected for this client.
+// Native and web application types prefer S256 (RFC 8252 / RFC 10017 / RFC 9700).
+func RequirePKCES256(client *Client) bool {
+	if client == nil {
+		return false
+	}
+	switch client.ApplicationType {
+	case ApplicationTypeNative, ApplicationTypeWeb:
+		return true
+	default:
+		return false
+	}
 }

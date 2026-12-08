@@ -21,6 +21,7 @@ type ClientEntry struct {
 	ClientID                        string   `json:"client_id"`
 	ClientSecret                    string   `json:"client_secret,omitempty"`
 	Type                            string   `json:"type"`
+	ApplicationType                 string   `json:"application_type,omitempty"` // native | web (RFC 8252 / RFC 10017)
 	RedirectURIs                    []string `json:"redirect_uris"`
 	GrantTypes                      []string `json:"grant_types"`
 	Scopes                          []string `json:"scopes"`
@@ -77,6 +78,13 @@ func (e *ClientEntry) toClient() (*oauth2.Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	appType, err := parseApplicationType(e.ApplicationType)
+	if err != nil {
+		return nil, err
+	}
+	if appType == oauth2.ApplicationTypeNative && ctype != oauth2.ClientPublic {
+		return nil, fmt.Errorf("application_type native requires type public (RFC 8252)")
+	}
 	grants, err := parseGrantTypes(e.GrantTypes)
 	if err != nil {
 		return nil, err
@@ -87,6 +95,11 @@ func (e *ClientEntry) toClient() (*oauth2.Client, error) {
 	}
 	if grants.has(oauth2.GrantAuthorizationCode) && len(e.RedirectURIs) == 0 {
 		return nil, fmt.Errorf("redirect_uris required for authorization_code grant")
+	}
+	for i, uri := range e.RedirectURIs {
+		if err := oauth2.ValidateRegisteredRedirectURI(uri, appType); err != nil {
+			return nil, fmt.Errorf("redirect_uris[%d]: %w", i, err)
+		}
 	}
 	authMethod := strings.TrimSpace(e.TokenEndpointAuthMethod)
 	mtlsAuth := authMethod == oauth2.ClientAuthTLSClientAuth || authMethod == oauth2.ClientAuthSelfSignedTLSClientAuth
@@ -115,6 +128,7 @@ func (e *ClientEntry) toClient() (*oauth2.Client, error) {
 		ID:                              e.ClientID,
 		SecretHash:                      secretHash,
 		Type:                            ctype,
+		ApplicationType:                 appType,
 		RedirectURIs:                    append([]string(nil), e.RedirectURIs...),
 		GrantTypes:                      grants,
 		Scopes:                          scope,
@@ -153,6 +167,19 @@ func parseClientType(s string) (oauth2.ClientType, error) {
 		return oauth2.ClientPublic, nil
 	default:
 		return "", fmt.Errorf("invalid type %q", s)
+	}
+}
+
+func parseApplicationType(s string) (oauth2.ApplicationType, error) {
+	switch oauth2.ApplicationType(strings.TrimSpace(s)) {
+	case "":
+		return "", nil
+	case oauth2.ApplicationTypeNative:
+		return oauth2.ApplicationTypeNative, nil
+	case oauth2.ApplicationTypeWeb:
+		return oauth2.ApplicationTypeWeb, nil
+	default:
+		return "", fmt.Errorf("invalid application_type %q", s)
 	}
 }
 

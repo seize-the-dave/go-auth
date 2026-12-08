@@ -117,6 +117,11 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		recordSpanError(span, err)
 		return nil, err
 	}
+	if pkce != nil && oauth2.RequirePKCES256(client) && pkce.Method != oauth2.CodeChallengeS256 {
+		err := oauth2.NewError(oauth2.ErrInvalidRequest, "code_challenge_method S256 is required for this client")
+		recordSpanError(span, err)
+		return nil, err
+	}
 
 	scope := req.Scope
 	if len(scope) == 0 {

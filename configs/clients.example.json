@@ -23,6 +23,20 @@
         "urn:ietf:params:oauth:grant-type:device_code"
       ],
       "scopes": ["openid", "profile"]
+    },
+    {
+      "client_id": "native-app",
+      "type": "public",
+      "application_type": "native",
+      "redirect_uris": [
+        "com.example.app:/oauth2redirect/go-auth",
+        "http://127.0.0.1/oauth2redirect/go-auth"
+      ],
+      "grant_types": [
+        "authorization_code",
+        "refresh_token"
+      ],
+      "scopes": ["openid", "profile"]
     }
   ]
 }

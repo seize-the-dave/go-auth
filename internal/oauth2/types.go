@@ -33,6 +33,15 @@ const (
 	ClientPublic       ClientType = "public"
 )
 
+// ApplicationType classifies client deployment for AS policy (RFC 8252 / RFC 10017).
+// Empty means unspecified (legacy clients); validation stays backward compatible.
+type ApplicationType string
+
+const (
+	ApplicationTypeNative ApplicationType = "native"
+	ApplicationTypeWeb    ApplicationType = "web"
+)
+
 // AccessTokenFormat selects opaque vs JWT access tokens (RFC 9068).
 type AccessTokenFormat string
 
@@ -46,9 +55,11 @@ type Client struct {
 	ID           string
 	SecretHash   []byte // empty for public clients
 	Type         ClientType
-	RedirectURIs []string
-	GrantTypes   []GrantType
-	Scopes       Scope
+	// ApplicationType is optional: "native" (RFC 8252) or "web" (RFC 10017).
+	ApplicationType ApplicationType
+	RedirectURIs    []string
+	GrantTypes      []GrantType
+	Scopes          Scope
 	// AccessTokenFormat defaults to opaque when empty.
 	AccessTokenFormat AccessTokenFormat
 	// AccessTokenAudiences are JWT "aud" values when AccessTokenFormat is jwt.
@@ -88,16 +99,6 @@ func (c *Client) UsesJWTAccessTokens() bool {
 func (c *Client) AllowsGrant(gt GrantType) bool {
 	for _, g := range c.GrantTypes {
 		if g == gt {
-			return true
-		}
-	}
-	return false
-}
-
-// AllowsRedirectURI returns true if redirectURI exactly matches a registered URI.
-func (c *Client) AllowsRedirectURI(redirectURI string) bool {
-	for _, u := range c.RedirectURIs {
-		if u == redirectURI {
 			return true
 		}
 	}

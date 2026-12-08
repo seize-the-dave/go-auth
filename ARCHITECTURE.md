@@ -51,6 +51,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 9449 DPoP | Validate `DPoP` proofs on `/token`; issue `token_type=DPoP` with `cnf.jkt`; bind public-client refresh tokens; metadata `dpop_signing_alg_values_supported`; introspection `cnf` |
 | RFC 8705 mTLS | `tls_client_auth` / `self_signed_tls_client_auth`; certificate-bound tokens via `cnf.x5t#S256`; metadata `tls_client_certificate_bound_access_tokens` |
 | RFC 9126 PAR | `POST /par` issues single-use `request_uri`; `/authorize?client_id&request_uri`; metadata `pushed_authorization_request_endpoint` |
+| RFC 9101 JAR | Signed `request` JWT on `/authorize` and `/par`; verify via client JWKS; metadata `request_object_signing_alg_values_supported` |
 
 ## JWT Best Current Practices (RFC 8725)
 

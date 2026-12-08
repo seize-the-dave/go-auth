@@ -20,6 +20,8 @@ type AuthorizeService struct {
 	Clock      oauth2.Clock
 	Config     oauth2.ServerConfig
 	Instrument *telemetry.Instrumentation
+	// Issuer is used as JAR request-object audience (RFC 9101).
+	Issuer string
 }
 
 // Authorize validates the request, authenticates the resource owner, and issues an authorization code.
@@ -29,6 +31,20 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 	defer span.End()
 	span.SetAttributes(attribute.String("client_id", req.ClientID))
 
+	if req.Request != "" && req.RequestURI != "" {
+		err := oauth2.NewError(oauth2.ErrInvalidRequest, "request and request_uri must not both be present")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if req.Request != "" {
+		expanded, err := s.expandRequestObject(ctx, req)
+		if err != nil {
+			recordSpanError(span, err)
+			return nil, err
+		}
+		req = expanded
+		span.SetAttributes(attribute.String("client_id", req.ClientID), attribute.Bool("jar", true))
+	}
 	if req.RequestURI != "" {
 		expanded, err := s.expandRequestURI(ctx, req)
 		if err != nil {
@@ -137,6 +153,21 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 
 	span.SetStatus(codes.Ok, "")
 	return &oauth2.AuthorizeResult{Code: code, State: req.State}, nil
+}
+
+func (s *AuthorizeService) expandRequestObject(ctx context.Context, req oauth2.AuthorizeRequest) (oauth2.AuthorizeRequest, error) {
+	if req.ClientID == "" {
+		return oauth2.AuthorizeRequest{}, oauth2.NewError(oauth2.ErrInvalidRequest, "client_id is required")
+	}
+	client, err := s.Clients.GetClient(ctx, req.ClientID)
+	if err != nil {
+		return oauth2.AuthorizeRequest{}, oauth2.NewError(oauth2.ErrInvalidClient, "unknown client")
+	}
+	fromJWT, err := oauth2.ExpandRequestObject(req.Request, client, s.Issuer, s.Clock.Now())
+	if err != nil {
+		return oauth2.AuthorizeRequest{}, err
+	}
+	return oauth2.MergeJARRequest(req, fromJWT)
 }
 
 func (s *AuthorizeService) expandRequestURI(ctx context.Context, req oauth2.AuthorizeRequest) (oauth2.AuthorizeRequest, error) {

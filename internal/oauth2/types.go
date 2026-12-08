@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"time"
 
+	"go-auth/internal/jwk"
 	"go-auth/internal/jwt"
 )
 
@@ -67,6 +68,10 @@ type Client struct {
 	TLSClientCertificateThumbprints []string
 	// TLSCertificateBoundAccessTokens requests certificate-bound access tokens (RFC 8705 §3.4).
 	TLSCertificateBoundAccessTokens bool
+	// JWKS holds public keys for JAR request-object verification (RFC 9101).
+	JWKS *jwk.Set
+	// RequestObjectSigningAlgs lists allowed algs for JAR; empty allows RS*/ES*.
+	RequestObjectSigningAlgs []string
 }
 
 // UsesJWTAccessTokens reports whether the client should receive RFC 9068 JWT access tokens.
@@ -162,7 +167,8 @@ type AuthorizeRequest struct {
 	CodeChallenge       string
 	CodeChallengeMethod string
 	Resources           []string // RFC 8707
-	RequestURI          string   // RFC 9126 PAR
+	RequestURI          string   // RFC 9126 PAR / RFC 9101 JAR
+	Request             string   // RFC 9101 JAR request object JWT
 }
 
 // AuthorizeResult is returned after successful resource owner authorization.

@@ -35,6 +35,7 @@ func (s *Server) handlePAR(w http.ResponseWriter, r *http.Request) {
 			CodeChallengeMethod: params.Get("code_challenge_method"),
 			Resources:           params["resource"],
 			RequestURI:          params.Get("request_uri"),
+			Request:             params.Get("request"),
 		},
 		ClientSecret: params.Get("client_secret"),
 	}

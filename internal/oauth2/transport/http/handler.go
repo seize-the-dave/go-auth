@@ -23,8 +23,10 @@ const maxBodyBytes = 1 << 20
 type Server struct {
 	Authorize *service.AuthorizeService
 	Token     *service.TokenService
-	Logger    *slog.Logger
-	Inst      *telemetry.Instrumentation
+	// Issuer is the canonical authorization server URL (RFC 8414). When empty, derived per request.
+	Issuer     string
+	Logger     *slog.Logger
+	Inst       *telemetry.Instrumentation
 	Middleware []func(http.Handler) http.Handler
 }
 
@@ -36,6 +38,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /token", s.wrap(s.handleToken))
 	mux.Handle("POST /revoke", s.wrap(s.handleRevoke))
 	mux.Handle("POST /introspect", s.wrap(s.handleIntrospect))
+	mux.Handle("GET /.well-known/oauth-authorization-server", s.wrap(s.handleAuthorizationServerMetadata))
 
 	h := http.Handler(mux)
 	for i := len(s.Middleware) - 1; i >= 0; i-- {

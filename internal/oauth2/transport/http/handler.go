@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"go-auth/internal/jwa"
 	"go-auth/internal/oauth2"
 	"go-auth/internal/oauth2/service"
 	"go-auth/internal/telemetry"
@@ -24,6 +25,8 @@ type Server struct {
 	Authorize *service.AuthorizeService
 	Token     *service.TokenService
 	Device    *service.DeviceService
+	// Keys holds AS signing keys for JWKS publication (RFC 7517). Optional.
+	Keys *jwa.KeySet
 	// Issuer is the canonical authorization server URL (RFC 8414). When empty, derived per request.
 	Issuer     string
 	Logger     *slog.Logger
@@ -40,6 +43,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /revoke", s.wrap(s.handleRevoke))
 	mux.Handle("POST /introspect", s.wrap(s.handleIntrospect))
 	mux.Handle("GET /.well-known/oauth-authorization-server", s.wrap(s.handleAuthorizationServerMetadata))
+	mux.Handle("GET /.well-known/jwks.json", s.wrap(s.handleJWKS))
 	mux.Handle("POST /device_authorization", s.wrap(s.handleDeviceAuthorization))
 	mux.Handle("GET /device", s.wrap(s.handleDeviceVerification))
 	mux.Handle("POST /device", s.wrap(s.handleDeviceVerification))

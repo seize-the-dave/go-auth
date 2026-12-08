@@ -1,0 +1,11 @@
+{
+  "keys": [
+    {
+      "kid": "sig-rsa-1",
+      "alg": "RS256",
+      "use": "sig",
+      "private_key_file": "keys/rsa-sig.pem",
+      "active": true
+    }
+  ]
+}

@@ -63,4 +63,7 @@ func TestWellKnownOAuthAuthorizationServer(t *testing.T) {
 	if doc["introspection_endpoint"] != "https://as.example.com/introspect" {
 		t.Fatalf("introspection_endpoint %v", doc["introspection_endpoint"])
 	}
+	if doc["jwks_uri"] != "https://as.example.com/.well-known/jwks.json" {
+		t.Fatalf("jwks_uri %v", doc["jwks_uri"])
+	}
 }

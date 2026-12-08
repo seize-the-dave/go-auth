@@ -19,12 +19,16 @@ import (
 	"go-auth/internal/telemetry"
 )
 
-const defaultClientsFile = "configs/clients.example.json"
+const (
+	defaultClientsFile = "configs/clients.example.json"
+	defaultKeysFile    = "configs/keys.example.json"
+)
 
 func main() {
 	addr := flag.String("addr", ":8080", "HTTP listen address")
 	issuer := flag.String("issuer", "http://localhost:8080", "authorization server issuer URL (RFC 8414)")
 	clientsFile := flag.String("clients-file", envOr(defaultClientsFile, "GO_AUTH_CLIENTS_FILE"), "path to JSON OAuth clients config")
+	keysFile := flag.String("keys-file", envOr(defaultKeysFile, "GO_AUTH_KEYS_FILE"), "path to JSON signing keys config (JWKS)")
 	flag.Parse()
 
 	ctx := context.Background()
@@ -48,6 +52,13 @@ func main() {
 		os.Exit(1)
 	}
 	logger.Info("loaded oauth clients", "file", *clientsFile)
+
+	keySet, err := config.LoadKeySet(*keysFile)
+	if err != nil {
+		logger.Error("load keys", "file", *keysFile, "error", err)
+		os.Exit(1)
+	}
+	logger.Info("loaded signing keys", "file", *keysFile)
 
 	codeStore := memory.NewCodeStore()
 	deviceStore := memory.NewDeviceStore()
@@ -91,6 +102,7 @@ func main() {
 		Authorize: authorizeSvc,
 		Token:     tokenSvc,
 		Device:    deviceSvc,
+		Keys:      keySet,
 		Issuer:    *issuer,
 		Logger:    logger,
 		Inst:      inst,

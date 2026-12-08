@@ -64,6 +64,7 @@ func main() {
 	codeStore := memory.NewCodeStore()
 	deviceStore := memory.NewDeviceStore()
 	tokenStore := memory.NewTokenStore()
+	parStore := memory.NewPARStore()
 
 	cfg := oauth2.DefaultConfig()
 	gen := oauth2.DefaultTokenGenerator{}
@@ -72,8 +73,16 @@ func main() {
 	authorizeSvc := &service.AuthorizeService{
 		Clients:    clientStore,
 		Codes:      codeStore,
+		PAR:        parStore,
 		Tokens:     gen,
 		Auth:       memory.FixedAuthenticator{Owner: "demo-user"},
+		Clock:      clock,
+		Config:     cfg,
+		Instrument: inst,
+	}
+	parSvc := &service.PARService{
+		Clients:    clientStore,
+		PAR:        parStore,
 		Clock:      clock,
 		Config:     cfg,
 		Instrument: inst,
@@ -114,6 +123,7 @@ func main() {
 		Authorize:  authorizeSvc,
 		Token:      tokenSvc,
 		Device:     deviceSvc,
+		PAR:        parSvc,
 		Keys:       keySet,
 		Issuer:     *issuer,
 		DPoPReplay: dpopReplay,

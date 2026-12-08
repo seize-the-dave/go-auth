@@ -50,6 +50,7 @@ func main() {
 	logger.Info("loaded oauth clients", "file", *clientsFile)
 
 	codeStore := memory.NewCodeStore()
+	deviceStore := memory.NewDeviceStore()
 	tokenStore := memory.NewTokenStore()
 
 	cfg := oauth2.DefaultConfig()
@@ -68,16 +69,28 @@ func main() {
 	tokenSvc := &service.TokenService{
 		Clients:    clientStore,
 		Codes:      codeStore,
+		Devices:    deviceStore,
 		Tokens:     tokenStore,
 		Generator:  gen,
 		Clock:      clock,
 		Config:     cfg,
 		Instrument: inst,
 	}
+	deviceSvc := &service.DeviceService{
+		Clients:    clientStore,
+		Devices:    deviceStore,
+		Generator:  gen,
+		Auth:       memory.FixedAuthenticator{Owner: "demo-user"},
+		Clock:      clock,
+		Config:     cfg,
+		Issuer:     *issuer,
+		Instrument: inst,
+	}
 
 	srv := &oauthhttp.Server{
 		Authorize: authorizeSvc,
 		Token:     tokenSvc,
+		Device:    deviceSvc,
 		Issuer:    *issuer,
 		Logger:    logger,
 		Inst:      inst,

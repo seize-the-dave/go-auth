@@ -28,6 +28,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 7009 Token revocation | `POST /revoke`, client auth, `token` + optional `token_type_hint` |
 | RFC 7662 Token introspection | `POST /introspect`, client auth, `active` + token metadata |
 | RFC 8414 Authorization server metadata | `GET /.well-known/oauth-authorization-server` |
+| RFC 8628 Device authorization grant | `POST /device_authorization`, `GET/POST /device`, device_code grant on `/token` |
 
 ## Security
 

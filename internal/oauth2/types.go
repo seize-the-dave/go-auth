@@ -163,6 +163,7 @@ type TokenRequest struct {
 	Code         string
 	RedirectURI  string
 	RefreshToken string
+	DeviceCode   string
 	Scope        Scope
 	ClientID     string
 	ClientSecret string

@@ -38,11 +38,23 @@ type TokenStore interface {
 	IntrospectToken(ctx context.Context, plainToken string, hint TokenTypeHint, now time.Time) (IntrospectionResult, error)
 }
 
+// DeviceStore stores RFC 8628 device authorizations.
+type DeviceStore interface {
+	SaveDevice(ctx context.Context, deviceCodePlain string, rec *DeviceAuthorization) error
+	GetByDeviceCode(ctx context.Context, deviceCodePlain string) (*DeviceAuthorization, error)
+	GetByUserCode(ctx context.Context, userCode string) (*DeviceAuthorization, string, error)
+	ApproveByUserCode(ctx context.Context, userCode, resourceOwner string) error
+	DenyByUserCode(ctx context.Context, userCode string) error
+	RecordPoll(ctx context.Context, deviceCodePlain string, now time.Time) (pollInterval time.Duration, tooFast bool, err error)
+	ConsumeDevice(ctx context.Context, deviceCodePlain string) error
+}
+
 // TokenGenerator issues opaque random tokens.
 type TokenGenerator interface {
 	AuthorizationCode() (string, error)
 	AccessToken() (string, error)
 	RefreshToken() (string, error)
+	DeviceCode() (string, error)
 }
 
 // ResourceOwnerAuthenticator performs end-user authentication and consent (out of RFC scope).

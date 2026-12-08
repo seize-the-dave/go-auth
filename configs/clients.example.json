@@ -11,6 +11,15 @@
         "refresh_token"
       ],
       "scopes": ["openid", "profile"]
+    },
+    {
+      "client_id": "tv-device",
+      "type": "public",
+      "redirect_uris": [],
+      "grant_types": [
+        "urn:ietf:params:oauth:grant-type:device_code"
+      ],
+      "scopes": ["openid", "profile"]
     }
   ]
 }

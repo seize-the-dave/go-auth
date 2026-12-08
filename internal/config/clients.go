@@ -127,7 +127,7 @@ func parseGrantTypes(in []string) (grantList, error) {
 	for _, raw := range in {
 		gt := oauth2.GrantType(strings.TrimSpace(raw))
 		switch gt {
-		case oauth2.GrantAuthorizationCode, oauth2.GrantClientCredentials, oauth2.GrantRefreshToken:
+		case oauth2.GrantAuthorizationCode, oauth2.GrantClientCredentials, oauth2.GrantRefreshToken, oauth2.GrantDeviceCode:
 			out = append(out, gt)
 		default:
 			return nil, fmt.Errorf("unsupported grant_type %q", raw)

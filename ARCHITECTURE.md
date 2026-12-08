@@ -10,6 +10,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | Use cases | `internal/oauth2/service` | Authorize and token grants |
 | Domain | `internal/oauth2` | Types, scopes, errors, interfaces |
 | JWT | `internal/jwt` | RFC 7519 claims, compact serialization, claim validation |
+| JWS | `internal/jws` | RFC 7515 compact sign/verify; HS256/384/512 (more algs via RFC 7518) |
 | Storage | `internal/store/memory` | In-memory clients, codes, tokens |
 | Observability | `internal/telemetry` | OpenTelemetry traces, metrics, log correlation |
 
@@ -30,7 +31,8 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 7662 Token introspection | `POST /introspect`, client auth, `active` + token metadata |
 | RFC 8414 Authorization server metadata | `GET /.well-known/oauth-authorization-server` |
 | RFC 8628 Device authorization grant | `POST /device_authorization`, `GET/POST /device`, device_code grant on `/token` |
-| RFC 7519 JSON Web Token (JWT) | `internal/jwt` claims set, base64url compact form, `exp`/`nbf` validation (no JWS crypto) |
+| RFC 7519 JSON Web Token (JWT) | `internal/jwt` claims set, base64url compact form, `exp`/`nbf` validation |
+| RFC 7515 JSON Web Signature (JWS) | `internal/jws` compact sign/verify; `alg=none` rejected by default; JWT introspection path |
 
 ## Security
 
@@ -39,6 +41,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 - Refresh tokens rotate on each use.
 - Authorization code replay revokes previously issued tokens for that code.
 - Redirect URIs require an exact match.
+- JWS verification rejects `alg=none` unless explicitly allowed; introspection can verify JWT access tokens when `JWTAccess` is configured.
 
 ## Extension points
 

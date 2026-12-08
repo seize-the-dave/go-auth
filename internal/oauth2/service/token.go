@@ -22,6 +22,9 @@ type TokenService struct {
 	Clock      oauth2.Clock
 	Config     oauth2.ServerConfig
 	Instrument *telemetry.Instrumentation
+	// JWTAccess optionally verifies JWT access tokens during introspection (RFC 7515).
+	// When nil, only opaque tokens from TokenStore are introspected.
+	JWTAccess oauth2.JWTVerifier
 }
 
 // Token processes a token request and returns tokens or a protocol error.

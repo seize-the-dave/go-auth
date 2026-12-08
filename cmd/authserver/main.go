@@ -90,6 +90,7 @@ func main() {
 		Issuer:     *issuer,
 	}
 	dpopReplay := oauth2.NewMemoryDPoPReplayStore()
+	assertions := oauth2.NewDefaultAssertionRegistry(clientStore, nil)
 	tokenSvc := &service.TokenService{
 		Clients:    clientStore,
 		Codes:      codeStore,
@@ -109,6 +110,7 @@ func main() {
 				RejectUnsecured:   true,
 			},
 		},
+		Assertions: assertions,
 	}
 	deviceSvc := &service.DeviceService{
 		Clients:    clientStore,

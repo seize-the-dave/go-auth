@@ -45,6 +45,7 @@ func BuildAuthorizationServerMetadata(issuer string) AuthorizationServerMetadata
 			string(GrantClientCredentials),
 			string(GrantRefreshToken),
 			string(GrantDeviceCode),
+			string(GrantTypeJWTBearer),
 		},
 		TokenEndpointAuthMethodsSupported: []string{
 			"client_secret_basic",

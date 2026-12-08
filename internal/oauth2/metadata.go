@@ -52,6 +52,8 @@ func BuildAuthorizationServerMetadata(issuer string) AuthorizationServerMetadata
 			"none",
 			ClientAuthTLSClientAuth,
 			ClientAuthSelfSignedTLSClientAuth,
+			ClientAuthPrivateKeyJWT,
+			ClientAuthClientSecretJWT,
 		},
 		CodeChallengeMethodsSupported: []string{
 			CodeChallengeS256,

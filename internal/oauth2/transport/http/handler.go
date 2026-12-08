@@ -124,16 +124,19 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 
 	basicID, basicSecret, _ := service.ParseBasicAuth(r.Header.Get("Authorization"))
 	req := oauth2.TokenRequest{
-		GrantType:    oauth2.GrantType(params.Get("grant_type")),
-		Code:         params.Get("code"),
-		RedirectURI:  params.Get("redirect_uri"),
-		RefreshToken: params.Get("refresh_token"),
-		Scope:        oauth2.ParseScope(params.Get("scope")),
-		ClientID:     params.Get("client_id"),
-		ClientSecret: params.Get("client_secret"),
-		CodeVerifier: params.Get("code_verifier"),
-		DeviceCode:   params.Get("device_code"),
-		Resources:    params["resource"],
+		GrantType:           oauth2.GrantType(params.Get("grant_type")),
+		Code:                params.Get("code"),
+		RedirectURI:         params.Get("redirect_uri"),
+		RefreshToken:        params.Get("refresh_token"),
+		Scope:               oauth2.ParseScope(params.Get("scope")),
+		ClientID:            params.Get("client_id"),
+		ClientSecret:        params.Get("client_secret"),
+		CodeVerifier:        params.Get("code_verifier"),
+		DeviceCode:          params.Get("device_code"),
+		Resources:           params["resource"],
+		ClientAssertion:     params.Get("client_assertion"),
+		ClientAssertionType: params.Get("client_assertion_type"),
+		Assertion:           params.Get("assertion"),
 	}
 	if raw := params.Get("authorization_details"); raw != "" {
 		details, errDetails := oauth2.ParseAuthorizationDetails(raw)

@@ -32,6 +32,8 @@ type TokenService struct {
 	// JWTAccess optionally verifies JWT access tokens during introspection (RFC 7515).
 	// When nil, only opaque tokens from TokenStore are introspected.
 	JWTAccess oauth2.JWTVerifier
+	// Assertions holds RFC 7521 assertion profiles (client auth and/or grants).
+	Assertions *oauth2.AssertionRegistry
 }
 
 // Token processes a token request and returns tokens or a protocol error.
@@ -50,6 +52,8 @@ func (s *TokenService) Token(ctx context.Context, req oauth2.TokenRequest, basic
 		return s.refreshToken(ctx, span, req, basicClientID, basicClientSecret)
 	case oauth2.GrantDeviceCode:
 		return s.deviceCode(ctx, span, req, basicClientID, basicClientSecret)
+	case oauth2.GrantTypeJWTBearer, oauth2.GrantTypeSAML2Bearer:
+		return s.assertionGrant(ctx, span, req, basicClientID, basicClientSecret)
 	default:
 		err := oauth2.NewError(oauth2.ErrUnsupportedGrantType, "grant type not supported")
 		recordSpanError(span, err)
@@ -391,7 +395,65 @@ func resolveTokenResources(client *oauth2.Client, granted, requested []string) (
 }
 
 func (s *TokenService) authenticateClient(ctx context.Context, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.Client, error) {
-	return authenticateClientStatic(ctx, s.Clients, req, basicID, basicSecret)
+	return authenticateClientWithAssertions(ctx, s.Clients, s.Assertions, s.Issuer, req, basicID, basicSecret)
+}
+
+func (s *TokenService) assertionGrant(ctx context.Context, span telemetry.Span, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.TokenResponse, error) {
+	client, err := s.authenticateClient(ctx, req, basicID, basicSecret)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if !client.AllowsGrant(req.GrantType) {
+		err := oauth2.NewError(oauth2.ErrUnauthorizedClient, "grant not allowed")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if s.Assertions == nil {
+		err := oauth2.NewError(oauth2.ErrUnsupportedGrantType, "assertion grants are not configured")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	tokenEndpoint := ""
+	if s.Issuer != "" {
+		tokenEndpoint = strings.TrimRight(s.Issuer, "/") + "/token"
+	}
+	claims, err := s.Assertions.Verify(string(req.GrantType), req.Assertion, oauth2.AssertionForGrant, oauth2.AssertionValidateOptions{
+		ExpectedAudiences: oauth2.AssertionAudiencesForAS(s.Issuer, tokenEndpoint),
+		RequireSubject:    true,
+		InvalidCode:       oauth2.ErrInvalidGrant,
+	})
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	scope := req.Scope
+	if len(scope) == 0 {
+		scope = client.Scopes
+	} else if !client.AllowsScope(scope) {
+		err := oauth2.NewError(oauth2.ErrInvalidScope, "invalid scope")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	resources, err := resolveTokenResources(client, nil, req.Resources)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if !client.AllowsAuthorizationDetails(req.AuthorizationDetails) {
+		err := oauth2.NewError(oauth2.ErrInvalidAuthorizationDetails, "authorization_details type not allowed for client")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	resp, _, _, err := s.issueTokens(ctx, client, scope, claims.Subject, resources, false, req.DPoP, req.ClientCertificate, req.AuthorizationDetails)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	s.recordTokenMetric(ctx, string(req.GrantType), true)
+	span.SetAttributes(attribute.String("client_id", client.ID), attribute.String("assertion_sub", claims.Subject))
+	span.SetStatus(codes.Ok, "")
+	return resp, nil
 }
 
 func (s *TokenService) deviceCode(ctx context.Context, span telemetry.Span, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.TokenResponse, error) {

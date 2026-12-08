@@ -67,6 +67,10 @@ Authorization redirects include `iss` matching that issuer (RFC 9207). Clients t
 
 `GET /.well-known/jwks.json` returns the public JWK Set (RFC 7517) for offline JWT verification.
 
+### Resource server Bearer validation (RFC 6750)
+
+Resource servers can validate access tokens with [`pkg/oauth2/bearer`](pkg/oauth2/bearer): parse `Authorization: Bearer`, look up opaque tokens in a `TokenStore` (and optionally verify JWT access tokens), and emit RFC 6750 `WWW-Authenticate` challenges on 401.
+
 ## Security (RFC 9700)
 
 Defaults follow the OAuth 2.0 Security BCP where implemented: authorization code + PKCE for public clients, no implicit or password grants, exact redirect URI matching, and refresh-token rotation. Sender-constrained tokens (DPoP / mTLS) are tracked as follow-ups. See the security section in [ARCHITECTURE.md](ARCHITECTURE.md) for the threat model and deployment notes.

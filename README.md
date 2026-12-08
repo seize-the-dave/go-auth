@@ -67,6 +67,10 @@ Authorization redirects include `iss` matching that issuer (RFC 9207). Clients t
 
 `GET /.well-known/jwks.json` returns the public JWK Set (RFC 7517) for offline JWT verification.
 
+### Assertion grants and client auth (RFC 7521 / 7522 / 7523)
+
+`POST /token` accepts JWT bearer (`urn:ietf:params:oauth:grant-type:jwt-bearer`) and SAML 2.0 bearer (`urn:ietf:params:oauth:grant-type:saml2-bearer`) grants when trusted issuers are registered on the assertion registry. Clients may authenticate with `client_assertion` / `client_assertion_type` using JWT (`jwt-bearer`) or SAML (`saml2-bearer`). SAML assertions are base64url-encoded Assertion XML with bearer `SubjectConfirmation`.
+
 ### JWT introspection responses (RFC 9701)
 
 Send `Accept: application/token-introspection+jwt` to `/introspect` to receive a signed JWT (`typ=token-introspection+jwt`) instead of plain JSON. Metadata advertises `introspection_signing_alg_values_supported` when signing keys are configured.

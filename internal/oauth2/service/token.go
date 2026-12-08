@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/base64"
 	"net/url"
 	"strings"
@@ -106,7 +107,7 @@ func (s *TokenService) authorizationCode(ctx context.Context, span telemetry.Spa
 		return nil, err
 	}
 
-	resp, accessHash, refreshHash, err := s.issueTokens(ctx, client, codeRec.Scope, codeRec.ResourceOwner, resources, true, req.DPoP)
+	resp, accessHash, refreshHash, err := s.issueTokens(ctx, client, codeRec.Scope, codeRec.ResourceOwner, resources, true, req.DPoP, req.ClientCertificate)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -151,7 +152,7 @@ func (s *TokenService) clientCredentials(ctx context.Context, span telemetry.Spa
 		return nil, err
 	}
 
-	resp, _, _, err := s.issueTokens(ctx, client, scope, "", resources, false, req.DPoP)
+	resp, _, _, err := s.issueTokens(ctx, client, scope, "", resources, false, req.DPoP, req.ClientCertificate)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -204,6 +205,14 @@ func (s *TokenService) refreshToken(ctx context.Context, span telemetry.Span, re
 			return nil, err
 		}
 	}
+	if refreshRec.ConfirmationX5TS256 != "" {
+		thumb := oauth2.CertificateSHA256Thumbprint(req.ClientCertificate)
+		if thumb == "" || thumb != refreshRec.ConfirmationX5TS256 {
+			err := oauth2.NewError(oauth2.ErrInvalidGrant, "refresh token requires matching client certificate")
+			recordSpanError(span, err)
+			return nil, err
+		}
+	}
 
 	_ = s.Tokens.DeleteRefreshToken(ctx, req.RefreshToken)
 
@@ -213,7 +222,7 @@ func (s *TokenService) refreshToken(ctx context.Context, span telemetry.Span, re
 		return nil, err
 	}
 
-	resp, _, _, err := s.issueTokens(ctx, client, scope, refreshRec.ResourceOwner, resources, true, req.DPoP)
+	resp, _, _, err := s.issueTokens(ctx, client, scope, refreshRec.ResourceOwner, resources, true, req.DPoP, req.ClientCertificate)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -224,27 +233,33 @@ func (s *TokenService) refreshToken(ctx context.Context, span telemetry.Span, re
 	return resp, nil
 }
 
-func (s *TokenService) issueTokens(ctx context.Context, client *oauth2.Client, scope oauth2.Scope, owner string, resources []string, withRefresh bool, proof *oauth2.DPoPProof) (*oauth2.TokenResponse, []byte, []byte, error) {
+func (s *TokenService) issueTokens(ctx context.Context, client *oauth2.Client, scope oauth2.Scope, owner string, resources []string, withRefresh bool, proof *oauth2.DPoPProof, clientCert *x509.Certificate) (*oauth2.TokenResponse, []byte, []byte, error) {
 	now := s.Clock.Now()
 	expiresAt := now.Add(s.Config.AccessTokenTTL)
 	jkt := ""
 	if proof != nil {
 		jkt = proof.Thumbprint
 	}
+	x5t := ""
+	// Prefer DPoP binding when both are present; otherwise bind to mTLS cert when requested/presented.
+	if jkt == "" && clientCert != nil && (client.TLSCertificateBoundAccessTokens || client.UsesMTLSClientAuth()) {
+		x5t = oauth2.CertificateSHA256Thumbprint(clientCert)
+	}
 
-	accessPlain, err := s.issueAccessTokenValue(client, scope, owner, resources, now, expiresAt, jkt)
+	accessPlain, err := s.issueAccessTokenValue(client, scope, owner, resources, now, expiresAt, jkt, x5t)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	accessRec := &oauth2.AccessToken{
-		TokenHash:       oauth2.HashToken(accessPlain),
-		ClientID:        client.ID,
-		Scope:           scope,
-		ResourceOwner:   owner,
-		Resources:       append([]string(nil), resources...),
-		IssuedAt:        now,
-		ExpiresAt:       expiresAt,
-		ConfirmationJKT: jkt,
+		TokenHash:           oauth2.HashToken(accessPlain),
+		ClientID:            client.ID,
+		Scope:               scope,
+		ResourceOwner:       owner,
+		Resources:           append([]string(nil), resources...),
+		IssuedAt:            now,
+		ExpiresAt:           expiresAt,
+		ConfirmationJKT:     jkt,
+		ConfirmationX5TS256: x5t,
 	}
 
 	var refreshPlain string
@@ -257,19 +272,25 @@ func (s *TokenService) issueTokens(ctx context.Context, client *oauth2.Client, s
 		refreshHash = oauth2.HashToken(refreshPlain)
 		accessRec.RefreshTokenHash = refreshHash
 		refreshJKT := ""
+		refreshX5T := ""
 		// RFC 9449: bind refresh tokens issued to public clients when DPoP is used.
 		if jkt != "" && client.Type == oauth2.ClientPublic {
 			refreshJKT = jkt
 		}
+		// RFC 8705 §4: bind refresh tokens to the certificate for public/mTLS-bound clients.
+		if x5t != "" && (client.Type == oauth2.ClientPublic || client.TLSCertificateBoundAccessTokens) {
+			refreshX5T = x5t
+		}
 		refreshRec := &oauth2.RefreshToken{
-			TokenHash:       refreshHash,
-			ClientID:        client.ID,
-			Scope:           scope,
-			ResourceOwner:   owner,
-			Resources:       append([]string(nil), resources...),
-			IssuedAt:        now,
-			ExpiresAt:       now.Add(s.Config.RefreshTokenTTL),
-			ConfirmationJKT: refreshJKT,
+			TokenHash:           refreshHash,
+			ClientID:            client.ID,
+			Scope:               scope,
+			ResourceOwner:       owner,
+			Resources:           append([]string(nil), resources...),
+			IssuedAt:            now,
+			ExpiresAt:           now.Add(s.Config.RefreshTokenTTL),
+			ConfirmationJKT:     refreshJKT,
+			ConfirmationX5TS256: refreshX5T,
 		}
 		if err := s.Tokens.SaveRefreshToken(ctx, refreshPlain, refreshRec); err != nil {
 			return nil, nil, nil, oauth2.NewError(oauth2.ErrServerError, "failed to store refresh token")
@@ -294,7 +315,7 @@ func (s *TokenService) issueTokens(ctx context.Context, client *oauth2.Client, s
 	}, accessRec.TokenHash, refreshHash, nil
 }
 
-func (s *TokenService) issueAccessTokenValue(client *oauth2.Client, scope oauth2.Scope, owner string, resources []string, now, expiresAt time.Time, jkt string) (string, error) {
+func (s *TokenService) issueAccessTokenValue(client *oauth2.Client, scope oauth2.Scope, owner string, resources []string, now, expiresAt time.Time, jkt, x5t string) (string, error) {
 	if !client.UsesJWTAccessTokens() {
 		accessPlain, err := s.Generator.AccessToken()
 		if err != nil {
@@ -313,8 +334,11 @@ func (s *TokenService) issueAccessTokenValue(client *oauth2.Client, scope oauth2
 		return "", oauth2.NewError(oauth2.ErrServerError, "token generation failed")
 	}
 	claims := oauth2.BuildAccessTokenClaims(s.Issuer, client, scope, owner, resources, now, expiresAt, jti)
-	if jkt != "" {
+	switch {
+	case jkt != "":
 		claims.Confirmation = jwt.ConfirmationJKT(jkt)
+	case x5t != "":
+		claims.Confirmation = &jwt.Confirmation{X5TSHA256: x5t}
 	}
 	compact, err := s.AccessJWT.SignAccessToken(claims)
 	if err != nil {
@@ -403,7 +427,7 @@ func (s *TokenService) deviceCode(ctx context.Context, span telemetry.Span, req 
 		recordSpanError(span, err)
 		return nil, err
 	}
-	resp, _, _, err := s.issueTokens(ctx, client, rec.Scope, rec.ResourceOwner, resources, true, req.DPoP)
+	resp, _, _, err := s.issueTokens(ctx, client, rec.Scope, rec.ResourceOwner, resources, true, req.DPoP, req.ClientCertificate)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err

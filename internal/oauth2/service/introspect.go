@@ -77,6 +77,7 @@ func introspectionFromJWT(tok *jwt.Token) oauth2.IntrospectionResult {
 	if c.Confirmation != nil && c.Confirmation.JKT != "" {
 		tokenType = oauth2.TokenTypeDPoP
 	}
+	// Certificate-bound JWTs remain Bearer with cnf.x5t#S256 (RFC 8705).
 	res := oauth2.IntrospectionResult{
 		Active:       true,
 		TokenType:    tokenType,

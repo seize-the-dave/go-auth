@@ -21,12 +21,12 @@ type KeysFile struct {
 
 // KeyEntry describes one AS signing/verification key loaded from configuration.
 type KeyEntry struct {
-	Kid             string `json:"kid"`
-	Alg             string `json:"alg"`
-	Use             string `json:"use,omitempty"`
-	PrivateKeyPEM   string `json:"private_key_pem,omitempty"`
-	PrivateKeyFile  string `json:"private_key_file,omitempty"`
-	Active          bool   `json:"active,omitempty"`
+	Kid            string `json:"kid"`
+	Alg            string `json:"alg"`
+	Use            string `json:"use,omitempty"`
+	PrivateKeyPEM  string `json:"private_key_pem,omitempty"`
+	PrivateKeyFile string `json:"private_key_file,omitempty"`
+	Active         bool   `json:"active,omitempty"`
 }
 
 // LoadKeySet reads a JSON keys file and PEM private keys into a jwa.KeySet.

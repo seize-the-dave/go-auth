@@ -80,6 +80,7 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		State:               params.Get("state"),
 		CodeChallenge:       params.Get("code_challenge"),
 		CodeChallengeMethod: params.Get("code_challenge_method"),
+		Resources:           params["resource"],
 	}
 
 	result, err := s.Authorize.Authorize(r.Context(), req)
@@ -118,6 +119,7 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		ClientSecret: params.Get("client_secret"),
 		CodeVerifier: params.Get("code_verifier"),
 		DeviceCode:   params.Get("device_code"),
+		Resources:    params["resource"],
 	}
 
 	resp, err := s.Token.Token(r.Context(), req, basicID, basicSecret)
@@ -195,6 +197,10 @@ func parseFormRequest(r *http.Request) (url.Values, error) {
 		return nil, fmt.Errorf("invalid form: %w", err)
 	}
 	for key, vals := range r.Form {
+		// RFC 8707 allows multiple resource parameters.
+		if key == "resource" {
+			continue
+		}
 		if len(vals) > 1 {
 			return nil, fmt.Errorf("duplicate parameter: %s", key)
 		}
@@ -228,7 +234,7 @@ func authorizeMayRedirect(ctx context.Context, clients oauth2.ClientStore, req *
 		return false
 	}
 	switch oe.Code {
-	case oauth2.ErrAccessDenied, oauth2.ErrInvalidScope, oauth2.ErrUnsupportedResponseType,
+	case oauth2.ErrAccessDenied, oauth2.ErrInvalidScope, oauth2.ErrInvalidTarget, oauth2.ErrUnsupportedResponseType,
 		oauth2.ErrUnauthorizedClient, oauth2.ErrServerError, oauth2.ErrTemporarilyUnavailable:
 		return true
 	default:

@@ -12,7 +12,8 @@
       ],
       "scopes": ["openid", "profile"],
       "access_token_format": "jwt",
-      "access_token_audiences": ["https://api.example.com"]
+      "access_token_audiences": ["https://api.example.com"],
+      "resources": ["https://api.example.com"]
     },
     {
       "client_id": "tv-device",

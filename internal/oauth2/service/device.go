@@ -24,7 +24,7 @@ type DeviceService struct {
 }
 
 // RequestDeviceAuthorization starts the device flow (RFC 8628 section 3.1).
-func (s *DeviceService) RequestDeviceAuthorization(ctx context.Context, clientID, clientSecret, basicID, basicSecret string, scope oauth2.Scope) (*oauth2.DeviceAuthorizationResponse, error) {
+func (s *DeviceService) RequestDeviceAuthorization(ctx context.Context, clientID, clientSecret, basicID, basicSecret string, scope oauth2.Scope, resources []string) (*oauth2.DeviceAuthorizationResponse, error) {
 	tr := s.tracer()
 	ctx, span := tr.Start(ctx, "DeviceService.RequestDeviceAuthorization")
 	defer span.End()
@@ -52,6 +52,16 @@ func (s *DeviceService) RequestDeviceAuthorization(ctx context.Context, clientID
 	if len(scope) == 0 {
 		scope = client.Scopes
 	}
+	parsedResources, err := oauth2.ParseResourceIndicators(resources)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if !client.AllowsResources(parsedResources) {
+		err := oauth2.NewError(oauth2.ErrInvalidTarget, "resource not allowed for client")
+		recordSpanError(span, err)
+		return nil, err
+	}
 
 	deviceCode, err := s.Generator.DeviceCode()
 	if err != nil {
@@ -68,6 +78,7 @@ func (s *DeviceService) RequestDeviceAuthorization(ctx context.Context, clientID
 	rec := &oauth2.DeviceAuthorization{
 		ClientID:     client.ID,
 		Scope:        scope,
+		Resources:    parsedResources,
 		UserCode:     userCode,
 		ExpiresAt:    now.Add(s.Config.DeviceCodeTTL),
 		PollInterval: s.Config.DevicePollInterval,

@@ -7,8 +7,8 @@ type ServerConfig struct {
 	AuthorizationCodeTTL time.Duration
 	AccessTokenTTL       time.Duration
 	RefreshTokenTTL      time.Duration
-	DeviceCodeTTL          time.Duration
-	DevicePollInterval     time.Duration
+	DeviceCodeTTL        time.Duration
+	DevicePollInterval   time.Duration
 }
 
 // DefaultConfig returns RFC-aligned default lifetimes.
@@ -18,6 +18,6 @@ func DefaultConfig() ServerConfig {
 		AccessTokenTTL:       time.Hour,
 		RefreshTokenTTL:      24 * time.Hour * 30,
 		DeviceCodeTTL:        30 * time.Minute,
-		DevicePollInterval:     5 * time.Second,
+		DevicePollInterval:   5 * time.Second,
 	}
 }

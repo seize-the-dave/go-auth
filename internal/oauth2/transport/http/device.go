@@ -32,6 +32,7 @@ func (s *Server) handleDeviceAuthorization(w http.ResponseWriter, r *http.Reques
 		basicID,
 		basicSecret,
 		oauth2.ParseScope(params.Get("scope")),
+		params["resource"],
 	)
 	if err != nil {
 		invalidClient := oauth2.AsOAuthError(err).Code == oauth2.ErrInvalidClient

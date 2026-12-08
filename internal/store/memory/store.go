@@ -263,6 +263,7 @@ func introspectionFromAccess(rec *oauth2.AccessToken) oauth2.IntrospectionResult
 		ClientID:  rec.ClientID,
 		Username:  rec.ResourceOwner,
 		Sub:       rec.ResourceOwner,
+		Aud:       append([]string(nil), rec.Resources...),
 		TokenType: "Bearer",
 		Exp:       rec.ExpiresAt.Unix(),
 		Iat:       rec.IssuedAt.Unix(),

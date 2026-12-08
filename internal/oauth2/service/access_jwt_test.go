@@ -62,6 +62,7 @@ func TestClientCredentialsIssuesJWTAccessToken(t *testing.T) {
 	resp, err := tokSvc.Token(ctx, oauth2.TokenRequest{
 		GrantType: oauth2.GrantClientCredentials,
 		Scope:     oauth2.ParseScope("api.read"),
+		Resources: []string{"https://rs.example"},
 	}, "jwt-client", secret)
 	if err != nil {
 		t.Fatal(err)

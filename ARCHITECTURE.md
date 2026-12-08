@@ -9,6 +9,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | Transport | `internal/oauth2/transport/http` | `/authorize`, `/token`, form parsing, RFC error responses |
 | Use cases | `internal/oauth2/service` | Authorize and token grants |
 | Domain | `internal/oauth2` | Types, scopes, errors, interfaces |
+| JWT | `internal/jwt` | RFC 7519 claims, compact serialization, claim validation |
 | Storage | `internal/store/memory` | In-memory clients, codes, tokens |
 | Observability | `internal/telemetry` | OpenTelemetry traces, metrics, log correlation |
 
@@ -29,6 +30,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 7662 Token introspection | `POST /introspect`, client auth, `active` + token metadata |
 | RFC 8414 Authorization server metadata | `GET /.well-known/oauth-authorization-server` |
 | RFC 8628 Device authorization grant | `POST /device_authorization`, `GET/POST /device`, device_code grant on `/token` |
+| RFC 7519 JSON Web Token (JWT) | `internal/jwt` claims set, base64url compact form, `exp`/`nbf` validation (no JWS crypto) |
 
 ## Security
 

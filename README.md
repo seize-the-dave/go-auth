@@ -4,8 +4,9 @@ RFC 6749 OAuth 2.0 authorization server in Go.
 
 ## Features
 
-- Authorization code, client credentials, and refresh token grants
+- Authorization code, client credentials, refresh token, and device authorization grants
 - Pluggable storage behind small interfaces (in-memory demo included)
+- RFC 7519 JWT claims building/parsing (`internal/jwt`; signing via future JWS)
 - OpenTelemetry tracing and metrics
 - Table-driven tests and HTTP integration tests
 

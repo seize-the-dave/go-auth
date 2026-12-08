@@ -112,16 +112,22 @@ func (s *DeviceService) VerifyUserCode(ctx context.Context, userCode string) err
 		recordSpanError(span, err)
 		return err
 	}
-	owner, denied, err := s.Auth.Authenticate(ctx, rec.ClientID, rec.Scope, "")
+	authResult, err := s.Auth.Authenticate(ctx, rec.ClientID, rec.Scope, "")
 	if err != nil {
 		recordSpanError(span, err)
 		return fmt.Errorf("authenticate: %w", err)
 	}
-	if denied {
+	if authResult.Denied {
 		_ = s.Devices.DenyByUserCode(ctx, userCode)
 		return oauth2.NewError(oauth2.ErrAccessDenied, "resource owner denied access")
 	}
-	if err := s.Devices.ApproveByUserCode(ctx, userCode, owner); err != nil {
+	if client, cerr := s.Clients.GetClient(ctx, rec.ClientID); cerr == nil && !oauth2.AMRSatisfies(authResult.AMR, client.RequiredAMR) {
+		_ = s.Devices.DenyByUserCode(ctx, userCode)
+		err := oauth2.NewError(oauth2.ErrAccessDenied, "authentication methods do not satisfy required_amr")
+		recordSpanError(span, err)
+		return err
+	}
+	if err := s.Devices.ApproveByUserCode(ctx, userCode, authResult.Subject); err != nil {
 		recordSpanError(span, err)
 		return err
 	}

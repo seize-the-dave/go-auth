@@ -37,6 +37,7 @@ type ClientEntry struct {
 	TLSClientCertificateThumbprints []string `json:"tls_client_certificate_thumbprints,omitempty"`
 	TLSCertificateBoundAccessTokens bool     `json:"tls_client_certificate_bound_access_tokens,omitempty"`
 	AuthorizationDetailTypes        []string `json:"authorization_details_types,omitempty"`
+	RequiredAMR                     []string `json:"required_amr,omitempty"`
 }
 
 // LoadClientStore reads a JSON clients file into an in-memory ClientStore.
@@ -129,6 +130,7 @@ func (e *ClientEntry) toClient() (*oauth2.Client, error) {
 		TLSClientCertificateThumbprints: append([]string(nil), e.TLSClientCertificateThumbprints...),
 		TLSCertificateBoundAccessTokens: e.TLSCertificateBoundAccessTokens,
 		AuthorizationDetailTypes:        append([]string(nil), e.AuthorizationDetailTypes...),
+		RequiredAMR:                     oauth2.NormalizeAMR(e.RequiredAMR),
 	}, nil
 }
 

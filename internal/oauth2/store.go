@@ -57,7 +57,15 @@ type TokenGenerator interface {
 	DeviceCode() (string, error)
 }
 
+// AuthenticationResult is the outcome of resource-owner authentication and consent.
+type AuthenticationResult struct {
+	Subject string
+	Denied  bool
+	// AMR are RFC 8176 Authentication Method Reference values used for this authentication.
+	AMR []string
+}
+
 // ResourceOwnerAuthenticator performs end-user authentication and consent (out of RFC scope).
 type ResourceOwnerAuthenticator interface {
-	Authenticate(ctx context.Context, clientID string, scope Scope, state string) (resourceOwner string, denied bool, err error)
+	Authenticate(ctx context.Context, clientID string, scope Scope, state string) (AuthenticationResult, error)
 }

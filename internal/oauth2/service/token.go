@@ -163,7 +163,7 @@ func (s *TokenService) issueIDToken(client *oauth2.Client, codeRec *oauth2.Autho
 	if ttl <= 0 {
 		ttl = s.Config.AccessTokenTTL
 	}
-	claims := oauth2.BuildIDTokenClaims(s.Issuer, client.ID, sub, codeRec.Nonce, codeRec.AuthTime, now, now.Add(ttl))
+	claims := oauth2.BuildIDTokenClaims(s.Issuer, client.ID, sub, codeRec.Nonce, codeRec.AuthTime, now, now.Add(ttl), codeRec.AMR)
 	compact, err := s.IDTokens.SignIDToken(claims)
 	if err != nil {
 		return "", oauth2.NewError(oauth2.ErrServerError, "failed to sign ID Token")

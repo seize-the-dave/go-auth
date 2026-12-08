@@ -124,6 +124,23 @@ func main() {
 		Instrument: inst,
 	}
 
+	normalizedIssuer, err := oauth2.NormalizeIssuer(*issuer)
+	if err != nil {
+		logger.Error("issuer", "error", err)
+		os.Exit(1)
+	}
+	demoResource, err := oauth2.BuildProtectedResourceMetadata(oauth2.ProtectedResourceMetadataOptions{
+		Resource:             normalizedIssuer,
+		AuthorizationServers: []string{normalizedIssuer},
+		ScopesSupported:      []string{oauth2.ScopeOpenID, "profile", "email"},
+		ResourceName:         "Turnstile demo API",
+		WithDefaults:         true,
+	})
+	if err != nil {
+		logger.Error("protected resource metadata", "error", err)
+		os.Exit(1)
+	}
+
 	srv := &oauthhttp.Server{
 		Authorize:  authorizeSvc,
 		Token:      tokenSvc,
@@ -131,9 +148,14 @@ func main() {
 		PAR:        parSvc,
 		Keys:       keySet,
 		Issuer:     *issuer,
-		DPoPReplay: dpopReplay,
-		Logger:     logger,
-		Inst:       inst,
+		ProtectedResources: []string{
+			normalizedIssuer,
+			"https://api.example.com",
+		},
+		ProtectedResourceMetadata: []oauth2.ProtectedResourceMetadata{demoResource},
+		DPoPReplay:                dpopReplay,
+		Logger:                    logger,
+		Inst:                      inst,
 	}
 
 	oauthhttp.LogHTTPSWarning(ctx, logger, false)

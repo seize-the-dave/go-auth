@@ -28,6 +28,8 @@ type AuthorizationServerMetadata struct {
 	DPoPSigningAlgValuesSupported              []string `json:"dpop_signing_alg_values_supported,omitempty"`
 	TLSClientCertificateBoundAccessTokens      bool     `json:"tls_client_certificate_bound_access_tokens,omitempty"`
 	ACRValuesSupported                         []string `json:"acr_values_supported,omitempty"`
+	// ProtectedResources lists resource identifiers usable with this AS (RFC 9728 §4).
+	ProtectedResources []string `json:"protected_resources,omitempty"`
 }
 
 // NormalizeIssuer trims a trailing slash and rejects query/fragment (OIDC Discovery / RFC 8414).

@@ -94,6 +94,35 @@ func TestStepUpChallengeWWWAuthenticate(t *testing.T) {
 	}
 }
 
+func TestResourceMetadataWWWAuthenticate(t *testing.T) {
+	t.Parallel()
+	metaURL := "https://rs.example/.well-known/oauth-protected-resource"
+	err := &bearer.Error{
+		Code:             bearer.ErrInvalidToken,
+		Description:      "token expired",
+		Realm:            "api",
+		ResourceMetadata: metaURL,
+	}
+	wa := err.WWWAuthenticate()
+	want := `resource_metadata="https://rs.example/.well-known/oauth-protected-resource"`
+	if !strings.Contains(wa, want) {
+		t.Fatalf("WWW-Authenticate %q missing %q", wa, want)
+	}
+
+	v := &bearer.Validator{Realm: "api", ResourceMetadata: metaURL}
+	req := httptest.NewRequest(http.MethodGet, "https://rs.example/api", nil)
+	rr := httptest.NewRecorder()
+	v.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})).ServeHTTP(rr, req)
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("status %d", rr.Code)
+	}
+	if wa := rr.Header().Get("WWW-Authenticate"); !strings.Contains(wa, want) {
+		t.Fatalf("WWW-Authenticate %q missing %q", wa, want)
+	}
+}
+
 type clockFunc func() time.Time
 
 func (c clockFunc) Now() time.Time { return c() }

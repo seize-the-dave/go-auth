@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" alt="Turnstile" width="280" />
+</p>
+
 # Turnstile
 
 RFC 6749 OAuth 2.0 authorization server in Go.

@@ -29,6 +29,8 @@ type Error struct {
 	ACRValues string
 	// MaxAge is allowable seconds since authentication when set (RFC 9470).
 	MaxAge *int
+	// ResourceMetadata is the protected resource metadata URL (RFC 9728).
+	ResourceMetadata string
 }
 
 func (e *Error) Error() string {
@@ -67,6 +69,7 @@ func (e *Error) WWWAuthenticate() string {
 	if e.MaxAge != nil {
 		write("max_age", fmt.Sprintf("%d", *e.MaxAge))
 	}
+	write("resource_metadata", e.ResourceMetadata)
 	return b.String()
 }
 
@@ -126,18 +129,20 @@ type Validator struct {
 	JWT oauth2.JWTVerifier
 	// Realm is included in WWW-Authenticate challenges.
 	Realm string
+	// ResourceMetadata is included as resource_metadata on challenges (RFC 9728).
+	ResourceMetadata string
 }
 
 // ValidateAccessToken checks an access token and returns introspection-style metadata.
 func (v *Validator) ValidateAccessToken(ctx context.Context, token string) (oauth2.IntrospectionResult, error) {
 	if token == "" {
-		return oauth2.IntrospectionResult{}, &Error{Code: ErrInvalidRequest, Description: "token is required", Realm: v.realm()}
+		return oauth2.IntrospectionResult{}, v.withChallenge(&Error{Code: ErrInvalidRequest, Description: "token is required"})
 	}
 	now := v.Clock.Now()
 	if v.Tokens != nil {
 		res, err := v.Tokens.IntrospectToken(ctx, token, oauth2.TokenTypeHintAccessToken, now)
 		if err != nil {
-			return oauth2.IntrospectionResult{}, &Error{Code: ErrInvalidToken, Description: "token validation failed", Realm: v.realm()}
+			return oauth2.IntrospectionResult{}, v.withChallenge(&Error{Code: ErrInvalidToken, Description: "token validation failed"})
 		}
 		if res.Active {
 			return res, nil
@@ -146,7 +151,7 @@ func (v *Validator) ValidateAccessToken(ctx context.Context, token string) (oaut
 	if v.JWT != nil && jws.LooksLikeCompact(token) {
 		tok, err := v.JWT.Verify(token)
 		if err != nil {
-			return oauth2.IntrospectionResult{}, &Error{Code: ErrInvalidToken, Description: "token is invalid or expired", Realm: v.realm()}
+			return oauth2.IntrospectionResult{}, v.withChallenge(&Error{Code: ErrInvalidToken, Description: "token is invalid or expired"})
 		}
 		res := oauth2.IntrospectionResult{
 			Active:    true,
@@ -178,18 +183,14 @@ func (v *Validator) ValidateAccessToken(ctx context.Context, token string) (oaut
 		}
 		return res, nil
 	}
-	return oauth2.IntrospectionResult{}, &Error{Code: ErrInvalidToken, Description: "token is invalid or expired", Realm: v.realm()}
+	return oauth2.IntrospectionResult{}, v.withChallenge(&Error{Code: ErrInvalidToken, Description: "token is invalid or expired"})
 }
 
 // AuthenticateRequest extracts and validates the Bearer token from an HTTP request.
 func (v *Validator) AuthenticateRequest(ctx context.Context, r *http.Request) (oauth2.IntrospectionResult, error) {
 	token, err := TokenFromRequest(r)
 	if err != nil {
-		if be, ok := err.(*Error); ok {
-			be.Realm = v.realm()
-			return oauth2.IntrospectionResult{}, be
-		}
-		return oauth2.IntrospectionResult{}, err
+		return oauth2.IntrospectionResult{}, v.withChallenge(err)
 	}
 	return v.ValidateAccessToken(ctx, token)
 }
@@ -220,4 +221,18 @@ func (v *Validator) realm() string {
 		return "resource"
 	}
 	return v.Realm
+}
+
+func (v *Validator) withChallenge(err error) error {
+	be, ok := err.(*Error)
+	if !ok || be == nil {
+		return err
+	}
+	if be.Realm == "" {
+		be.Realm = v.realm()
+	}
+	if be.ResourceMetadata == "" && v != nil {
+		be.ResourceMetadata = v.ResourceMetadata
+	}
+	return be
 }

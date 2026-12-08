@@ -30,6 +30,11 @@ type Server struct {
 	Keys *jwa.KeySet
 	// Issuer is the canonical authorization server URL (RFC 8414). When empty, derived per request.
 	Issuer string
+	// ProtectedResources are RFC 9728 resource identifiers advertised on AS metadata (§4).
+	ProtectedResources []string
+	// ProtectedResourceMetadata documents served at /.well-known/oauth-protected-resource (RFC 9728).
+	// Matching uses each document's resource identifier against the request URL.
+	ProtectedResourceMetadata []oauth2.ProtectedResourceMetadata
 	// DPoPReplay tracks DPoP proof jti values (RFC 9449). Optional; when nil, replay checks are skipped.
 	DPoPReplay oauth2.DPoPReplayStore
 	Logger     *slog.Logger
@@ -47,6 +52,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /introspect", s.wrap(s.handleIntrospect))
 	mux.Handle("GET /.well-known/oauth-authorization-server", s.wrap(s.handleAuthorizationServerMetadata))
 	mux.Handle("GET /.well-known/jwks.json", s.wrap(s.handleJWKS))
+	mux.Handle("GET /.well-known/oauth-protected-resource", s.wrap(s.handleProtectedResourceMetadata))
+	mux.Handle("GET /.well-known/oauth-protected-resource/{path...}", s.wrap(s.handleProtectedResourceMetadata))
 	mux.Handle("POST /device_authorization", s.wrap(s.handleDeviceAuthorization))
 	mux.Handle("GET /device", s.wrap(s.handleDeviceVerification))
 	mux.Handle("POST /device", s.wrap(s.handleDeviceVerification))

@@ -71,6 +71,117 @@ func TestWellKnownOAuthAuthorizationServer(t *testing.T) {
 	}
 }
 
+func TestWellKnownOAuthProtectedResource(t *testing.T) {
+	t.Parallel()
+	resourceMeta, err := oauth2.BuildProtectedResourceMetadata(oauth2.ProtectedResourceMetadataOptions{
+		Resource:             "https://as.example.com",
+		AuthorizationServers: []string{"https://as.example.com"},
+		ScopesSupported:      []string{"profile"},
+		BearerMethodsSupported: []string{"header"},
+		ResourceName:         "Demo RS",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pathMeta, err := oauth2.BuildProtectedResourceMetadata(oauth2.ProtectedResourceMetadataOptions{
+		Resource:             "https://as.example.com/api",
+		AuthorizationServers: []string{"https://as.example.com"},
+		ScopesSupported:      []string{"api.read"},
+		BearerMethodsSupported: []string{"header"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	httpSrv := &oauthhttp.Server{
+		Issuer: "https://as.example.com",
+		ProtectedResources: []string{
+			"https://as.example.com",
+			"https://api.example.com",
+		},
+		ProtectedResourceMetadata: []oauth2.ProtectedResourceMetadata{resourceMeta, pathMeta},
+		Authorize: &service.AuthorizeService{
+			Clients: memory.NewClientStore(),
+			Codes:   memory.NewCodeStore(),
+			Tokens:  oauth2.DefaultTokenGenerator{},
+			Auth:    memory.FixedAuthenticator{},
+			Clock:   oauth2.RealClock{},
+			Config:  oauth2.DefaultConfig(),
+		},
+		Token: &service.TokenService{
+			Clients:   memory.NewClientStore(),
+			Codes:     memory.NewCodeStore(),
+			Tokens:    memory.NewTokenStore(),
+			Generator: oauth2.DefaultTokenGenerator{},
+			Clock:     oauth2.RealClock{},
+			Config:    oauth2.DefaultConfig(),
+		},
+	}
+	srv := httptest.NewServer(httpSrv.Handler())
+	defer srv.Close()
+
+	// Host + X-Forwarded-Proto reconstruct the configured https resource identifier.
+	req, err := http.NewRequest(http.MethodGet, srv.URL+"/.well-known/oauth-protected-resource", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = "as.example.com"
+	req.Header.Set("X-Forwarded-Proto", "https")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+	var doc map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["resource"] != "https://as.example.com" {
+		t.Fatalf("resource %v", doc["resource"])
+	}
+	methods, _ := doc["bearer_methods_supported"].([]any)
+	if len(methods) != 1 || methods[0] != "header" {
+		t.Fatalf("bearer_methods_supported %v", doc["bearer_methods_supported"])
+	}
+
+	req, err = http.NewRequest(http.MethodGet, srv.URL+"/.well-known/oauth-protected-resource/api", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = "as.example.com"
+	req.Header.Set("X-Forwarded-Proto", "https")
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("path status %d", resp.StatusCode)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["resource"] != "https://as.example.com/api" {
+		t.Fatalf("path resource %v", doc["resource"])
+	}
+
+	metaResp, err := http.Get(srv.URL + "/.well-known/oauth-authorization-server")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer metaResp.Body.Close()
+	var asDoc map[string]any
+	if err := json.NewDecoder(metaResp.Body).Decode(&asDoc); err != nil {
+		t.Fatal(err)
+	}
+	resources, ok := asDoc["protected_resources"].([]any)
+	if !ok || len(resources) < 2 {
+		t.Fatalf("protected_resources %v", asDoc["protected_resources"])
+	}
+}
+
 func TestWellKnownOpenIDConfiguration(t *testing.T) {
 	t.Parallel()
 	httpSrv := &oauthhttp.Server{

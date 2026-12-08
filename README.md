@@ -66,9 +66,11 @@ Each entry in `clients` supports:
 
 ### Discovery
 
-`GET /.well-known/oauth-authorization-server` returns RFC 8414 metadata (includes `jwks_uri`). Set issuer with `-issuer` (default `http://localhost:8080`).
+`GET /.well-known/oauth-authorization-server` returns RFC 8414 metadata (includes `jwks_uri` and RFC 9728 `protected_resources` when configured). Set issuer with `-issuer` (default `http://localhost:8080`).
 
 `GET /.well-known/openid-configuration` returns [OpenID Connect Discovery 1.0](https://openid.net/specs/openid-connect-discovery-1_0.html) OP metadata for the same issuer (required fields plus overlapping AS endpoints such as revoke/introspect/PAR). Both documents use the configured `-issuer` (trimmed; no query or fragment). CORS `Access-Control-Allow-Origin: *` is set on these JSON endpoints.
+
+`GET /.well-known/oauth-protected-resource` (and path suffixes for multi-resource hosts) returns [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728.html) protected resource metadata. The demo advertises the issuer as a resource and lists `authorization_servers`, `scopes_supported`, and `bearer_methods_supported`. Resource servers can also emit `resource_metadata` on `WWW-Authenticate` via [`pkg/oauth2/bearer`](pkg/oauth2/bearer).
 
 Authorization redirects include `iss` matching that issuer (RFC 9207). Clients that talk to multiple authorization servers should reject responses whose `iss` does not match the expected metadata `issuer`. Production issuers should use the `https` scheme with no query or fragment.
 
@@ -98,9 +100,9 @@ Resource servers can emit challenges via [`pkg/oauth2/bearer.StepUpChallenge`](p
 
 Send `Accept: application/token-introspection+jwt` to `/introspect` to receive a signed JWT (`typ=token-introspection+jwt`) instead of plain JSON. Metadata advertises `introspection_signing_alg_values_supported` when signing keys are configured.
 
-### Resource server Bearer validation (RFC 6750)
+### Resource server Bearer validation (RFC 6750 / RFC 9728)
 
-Resource servers can validate access tokens with [`pkg/oauth2/bearer`](pkg/oauth2/bearer): parse `Authorization: Bearer`, look up opaque tokens in a `TokenStore` (and optionally verify JWT access tokens), and emit RFC 6750 `WWW-Authenticate` challenges on 401.
+Resource servers can validate access tokens with [`pkg/oauth2/bearer`](pkg/oauth2/bearer): parse `Authorization: Bearer`, look up opaque tokens in a `TokenStore` (and optionally verify JWT access tokens), and emit RFC 6750 `WWW-Authenticate` challenges on 401. Set `Validator.ResourceMetadata` (or `Error.ResourceMetadata`) to advertise the RFC 9728 metadata URL on challenges.
 
 ## Security (RFC 9700)
 

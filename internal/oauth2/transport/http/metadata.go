@@ -37,7 +37,53 @@ func (s *Server) handleAuthorizationServerMetadata(w http.ResponseWriter, r *htt
 			meta.IntrospectionSigningAlgValuesSupported = algs
 		}
 	}
+	if resources := s.protectedResourceIDs(); len(resources) > 0 {
+		meta.ProtectedResources = resources
+	}
 	writeDiscoveryJSON(w, meta)
+}
+
+func (s *Server) protectedResourceIDs() []string {
+	seen := make(map[string]struct{})
+	var out []string
+	add := func(raw string) {
+		id, err := oauth2.NormalizeResourceIdentifier(raw)
+		if err != nil {
+			return
+		}
+		if _, ok := seen[id]; ok {
+			return
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	for _, id := range s.ProtectedResources {
+		add(id)
+	}
+	for _, doc := range s.ProtectedResourceMetadata {
+		add(doc.Resource)
+	}
+	return out
+}
+
+func (s *Server) handleProtectedResourceMetadata(w http.ResponseWriter, r *http.Request) {
+	scheme := "http"
+	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		scheme = "https"
+	}
+	requestURL := scheme + "://" + r.Host + r.URL.RequestURI()
+	expected, err := oauth2.ResourceIdentifierFromMetadataRequest(requestURL, "")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	for _, doc := range s.ProtectedResourceMetadata {
+		if err := oauth2.ValidateProtectedResourceMetadata(doc, expected); err == nil {
+			writeDiscoveryJSON(w, doc)
+			return
+		}
+	}
+	http.NotFound(w, r)
 }
 
 func (s *Server) handleOpenIDConfiguration(w http.ResponseWriter, r *http.Request) {

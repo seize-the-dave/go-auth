@@ -91,6 +91,9 @@ func introspectionFromJWT(tok *jwt.Token) oauth2.IntrospectionResult {
 	if cid, ok := stringClaim(c.Private, "client_id"); ok {
 		res.ClientID = cid
 	}
+	if len(c.Audience) > 0 {
+		res.Aud = append([]string(nil), c.Audience...)
+	}
 	return res
 }
 

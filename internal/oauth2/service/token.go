@@ -99,8 +99,13 @@ func (s *TokenService) authorizationCode(ctx context.Context, span telemetry.Spa
 		recordSpanError(span, err)
 		return nil, err
 	}
+	resources, err := resolveTokenResources(client, codeRec.Resources, req.Resources)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
 
-	resp, accessHash, refreshHash, err := s.issueBearerTokens(ctx, client, codeRec.Scope, codeRec.ResourceOwner, true)
+	resp, accessHash, refreshHash, err := s.issueBearerTokens(ctx, client, codeRec.Scope, codeRec.ResourceOwner, resources, true)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -139,8 +144,13 @@ func (s *TokenService) clientCredentials(ctx context.Context, span telemetry.Spa
 		recordSpanError(span, err)
 		return nil, err
 	}
+	resources, err := resolveTokenResources(client, nil, req.Resources)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
 
-	resp, _, _, err := s.issueBearerTokens(ctx, client, scope, "", false)
+	resp, _, _, err := s.issueBearerTokens(ctx, client, scope, "", resources, false)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -188,7 +198,13 @@ func (s *TokenService) refreshToken(ctx context.Context, span telemetry.Span, re
 
 	_ = s.Tokens.DeleteRefreshToken(ctx, req.RefreshToken)
 
-	resp, _, _, err := s.issueBearerTokens(ctx, client, scope, refreshRec.ResourceOwner, true)
+	resources, err := resolveTokenResources(client, refreshRec.Resources, req.Resources)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	resp, _, _, err := s.issueBearerTokens(ctx, client, scope, refreshRec.ResourceOwner, resources, true)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -199,11 +215,11 @@ func (s *TokenService) refreshToken(ctx context.Context, span telemetry.Span, re
 	return resp, nil
 }
 
-func (s *TokenService) issueBearerTokens(ctx context.Context, client *oauth2.Client, scope oauth2.Scope, owner string, withRefresh bool) (*oauth2.TokenResponse, []byte, []byte, error) {
+func (s *TokenService) issueBearerTokens(ctx context.Context, client *oauth2.Client, scope oauth2.Scope, owner string, resources []string, withRefresh bool) (*oauth2.TokenResponse, []byte, []byte, error) {
 	now := s.Clock.Now()
 	expiresAt := now.Add(s.Config.AccessTokenTTL)
 
-	accessPlain, err := s.issueAccessTokenValue(client, scope, owner, now, expiresAt)
+	accessPlain, err := s.issueAccessTokenValue(client, scope, owner, resources, now, expiresAt)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -212,6 +228,7 @@ func (s *TokenService) issueBearerTokens(ctx context.Context, client *oauth2.Cli
 		ClientID:      client.ID,
 		Scope:         scope,
 		ResourceOwner: owner,
+		Resources:     append([]string(nil), resources...),
 		IssuedAt:      now,
 		ExpiresAt:     expiresAt,
 	}
@@ -230,6 +247,7 @@ func (s *TokenService) issueBearerTokens(ctx context.Context, client *oauth2.Cli
 			ClientID:      client.ID,
 			Scope:         scope,
 			ResourceOwner: owner,
+			Resources:     append([]string(nil), resources...),
 			IssuedAt:      now,
 			ExpiresAt:     now.Add(s.Config.RefreshTokenTTL),
 		}
@@ -252,7 +270,7 @@ func (s *TokenService) issueBearerTokens(ctx context.Context, client *oauth2.Cli
 	}, accessRec.TokenHash, refreshHash, nil
 }
 
-func (s *TokenService) issueAccessTokenValue(client *oauth2.Client, scope oauth2.Scope, owner string, now, expiresAt time.Time) (string, error) {
+func (s *TokenService) issueAccessTokenValue(client *oauth2.Client, scope oauth2.Scope, owner string, resources []string, now, expiresAt time.Time) (string, error) {
 	if !client.UsesJWTAccessTokens() {
 		accessPlain, err := s.Generator.AccessToken()
 		if err != nil {
@@ -270,12 +288,23 @@ func (s *TokenService) issueAccessTokenValue(client *oauth2.Client, scope oauth2
 	if err != nil {
 		return "", oauth2.NewError(oauth2.ErrServerError, "token generation failed")
 	}
-	claims := oauth2.BuildAccessTokenClaims(s.Issuer, client, scope, owner, now, expiresAt, jti)
+	claims := oauth2.BuildAccessTokenClaims(s.Issuer, client, scope, owner, resources, now, expiresAt, jti)
 	compact, err := s.AccessJWT.SignAccessToken(claims)
 	if err != nil {
 		return "", oauth2.NewError(oauth2.ErrServerError, "failed to sign JWT access token")
 	}
 	return compact, nil
+}
+
+func resolveTokenResources(client *oauth2.Client, granted, requested []string) ([]string, error) {
+	parsed, err := oauth2.ParseResourceIndicators(requested)
+	if err != nil {
+		return nil, err
+	}
+	if !client.AllowsResources(parsed) {
+		return nil, oauth2.NewError(oauth2.ErrInvalidTarget, "resource not allowed for client")
+	}
+	return oauth2.NarrowResources(granted, parsed)
 }
 
 func (s *TokenService) authenticateClient(ctx context.Context, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.Client, error) {
@@ -342,7 +371,12 @@ func (s *TokenService) deviceCode(ctx context.Context, span telemetry.Span, req 
 		return nil, err
 	}
 
-	resp, _, _, err := s.issueBearerTokens(ctx, client, rec.Scope, rec.ResourceOwner, true)
+	resources, err := resolveTokenResources(client, rec.Resources, req.Resources)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	resp, _, _, err := s.issueBearerTokens(ctx, client, rec.Scope, rec.ResourceOwner, resources, true)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err

@@ -64,6 +64,16 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		recordSpanError(span, err)
 		return nil, err
 	}
+	resources, err := oauth2.ParseResourceIndicators(req.Resources)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if !client.AllowsResources(resources) {
+		err := oauth2.NewError(oauth2.ErrInvalidTarget, "resource not allowed for client")
+		recordSpanError(span, err)
+		return nil, err
+	}
 
 	pkce, err := oauth2.ParsePKCERequest(req.CodeChallenge, req.CodeChallengeMethod)
 	if err != nil {
@@ -105,6 +115,7 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		RedirectURI:   req.RedirectURI,
 		Scope:         scope,
 		ResourceOwner: owner,
+		Resources:     resources,
 		ExpiresAt:     now.Add(s.Config.AuthorizationCodeTTL),
 		PKCE:          pkce,
 	}

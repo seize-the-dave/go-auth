@@ -27,6 +27,7 @@ type ClientEntry struct {
 	ScopesString         string   `json:"scopes_string,omitempty"` // alternative: space-delimited
 	AccessTokenFormat    string   `json:"access_token_format,omitempty"`
 	AccessTokenAudiences []string `json:"access_token_audiences,omitempty"`
+	Resources            []string `json:"resources,omitempty"`
 }
 
 // LoadClientStore reads a JSON clients file into an in-memory ClientStore.
@@ -102,6 +103,7 @@ func (e *ClientEntry) toClient() (*oauth2.Client, error) {
 		Scopes:               scope,
 		AccessTokenFormat:    format,
 		AccessTokenAudiences: append([]string(nil), e.AccessTokenAudiences...),
+		Resources:            append([]string(nil), e.Resources...),
 	}, nil
 }
 

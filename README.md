@@ -42,6 +42,7 @@ Each entry in `clients` supports:
 | `scopes` | JSON array of scope strings (or `scopes_string` space-delimited) |
 | `access_token_format` | `opaque` (default) or `jwt` ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html)) |
 | `access_token_audiences` | JWT `aud` values when format is `jwt` (defaults to the AS issuer) |
+| `resources` | Optional allow-list of resource indicators ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707.html)); empty allows any absolute URI |
 
 ### Authorization code flow
 

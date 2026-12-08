@@ -22,15 +22,16 @@ const userCodeAlphabet = "BCDFGHJKLMNPQRSTVWXYZ23456789"
 
 // DeviceAuthorization is a pending device code request (RFC 8628).
 type DeviceAuthorization struct {
-	ClientID       string
-	Scope          Scope
-	UserCode       string
-	ResourceOwner  string
-	Approved       bool
-	Denied         bool
-	ExpiresAt      time.Time
-	PollInterval   time.Duration
-	Consumed       bool
+	ClientID      string
+	Scope         Scope
+	Resources     []string
+	UserCode      string
+	ResourceOwner string
+	Approved      bool
+	Denied        bool
+	ExpiresAt     time.Time
+	PollInterval  time.Duration
+	Consumed      bool
 }
 
 // DeviceAuthorizationResponse is returned from the device authorization endpoint.

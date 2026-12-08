@@ -48,6 +48,8 @@ type Client struct {
 	// AccessTokenAudiences are JWT "aud" values when AccessTokenFormat is jwt.
 	// When empty, the authorization server issuer is used as the audience.
 	AccessTokenAudiences []string
+	// Resources are registered resource indicators (RFC 8707). Empty allows any valid resource.
+	Resources []string
 }
 
 // UsesJWTAccessTokens reports whether the client should receive RFC 9068 JWT access tokens.
@@ -87,6 +89,7 @@ type AuthorizationCode struct {
 	RedirectURI   string
 	Scope         Scope
 	ResourceOwner string
+	Resources     []string // RFC 8707
 	ExpiresAt     time.Time
 	// PKCE (RFC 7636); nil when authorization request omitted code_challenge.
 	PKCE *PKCE
@@ -98,6 +101,7 @@ type AccessToken struct {
 	ClientID         string
 	Scope            Scope
 	ResourceOwner    string // empty for client_credentials
+	Resources        []string
 	IssuedAt         time.Time
 	ExpiresAt        time.Time
 	RefreshTokenHash []byte // link to refresh token when issued together
@@ -109,6 +113,7 @@ type RefreshToken struct {
 	ClientID      string
 	Scope         Scope
 	ResourceOwner string
+	Resources     []string
 	IssuedAt      time.Time
 	ExpiresAt     time.Time
 }
@@ -131,6 +136,7 @@ type AuthorizeRequest struct {
 	State               string
 	CodeChallenge       string
 	CodeChallengeMethod string
+	Resources           []string // RFC 8707
 }
 
 // AuthorizeResult is returned after successful resource owner authorization.
@@ -170,6 +176,7 @@ type IntrospectionResult struct {
 	ClientID  string
 	Username  string
 	Sub       string
+	Aud       []string
 	TokenType string
 	Exp       int64
 	Iat       int64
@@ -186,4 +193,5 @@ type TokenRequest struct {
 	ClientID     string
 	ClientSecret string
 	CodeVerifier string
+	Resources    []string // RFC 8707
 }

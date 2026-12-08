@@ -54,8 +54,12 @@ func (v *KeySetJWTVerifier) Verify(token string) (*jwt.Token, error) {
 }
 
 // BuildAccessTokenClaims constructs RFC 9068 JWT access token claims.
-func BuildAccessTokenClaims(issuer string, client *Client, scope Scope, subject string, now time.Time, expires time.Time, jti string) jwt.Claims {
-	aud := append([]string(nil), client.AccessTokenAudiences...)
+// resources (RFC 8707) become the audience when non-empty; otherwise client audiences or issuer.
+func BuildAccessTokenClaims(issuer string, client *Client, scope Scope, subject string, resources []string, now time.Time, expires time.Time, jti string) jwt.Claims {
+	aud := append([]string(nil), resources...)
+	if len(aud) == 0 {
+		aud = append([]string(nil), client.AccessTokenAudiences...)
+	}
 	if len(aud) == 0 && issuer != "" {
 		aud = []string{issuer}
 	}

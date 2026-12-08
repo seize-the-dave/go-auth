@@ -28,7 +28,9 @@ type Server struct {
 	// Keys holds AS signing keys for JWKS publication (RFC 7517). Optional.
 	Keys *jwa.KeySet
 	// Issuer is the canonical authorization server URL (RFC 8414). When empty, derived per request.
-	Issuer     string
+	Issuer string
+	// DPoPReplay tracks DPoP proof jti values (RFC 9449). Optional; when nil, replay checks are skipped.
+	DPoPReplay oauth2.DPoPReplayStore
 	Logger     *slog.Logger
 	Inst       *telemetry.Instrumentation
 	Middleware []func(http.Handler) http.Handler
@@ -120,6 +122,18 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		CodeVerifier: params.Get("code_verifier"),
 		DeviceCode:   params.Get("device_code"),
 		Resources:    params["resource"],
+	}
+	if proofHdr := r.Header.Get(oauth2.HeaderDPoP); proofHdr != "" {
+		proof, errProof := oauth2.ValidateDPoPProof(proofHdr, oauth2.DPoPValidateOptions{
+			Method:      r.Method,
+			HTU:         tokenEndpointHTU(s.issuerFromRequest(r)),
+			ReplayStore: s.DPoPReplay,
+		})
+		if errProof != nil {
+			writeTokenError(w, errProof, false)
+			return
+		}
+		req.DPoP = proof
 	}
 
 	resp, err := s.Token.Token(r.Context(), req, basicID, basicSecret)
@@ -293,6 +307,11 @@ func buildAuthorizeRedirect(base, code, state, errCode, errDesc, issuer string) 
 	}
 	u.RawQuery = q.Encode()
 	return u.String(), nil
+}
+
+func tokenEndpointHTU(issuer string) string {
+	base := strings.TrimRight(issuer, "/")
+	return base + "/token"
 }
 
 // LogHTTPSWarning logs if the server is not TLS-terminated.

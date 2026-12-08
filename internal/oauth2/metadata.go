@@ -18,6 +18,7 @@ type AuthorizationServerMetadata struct {
 	ScopesSupported                            []string `json:"scopes_supported,omitempty"`
 	AuthorizationResponseIssParameterSupported bool     `json:"authorization_response_iss_parameter_supported,omitempty"`
 	IntrospectionSigningAlgValuesSupported     []string `json:"introspection_signing_alg_values_supported,omitempty"`
+	DPoPSigningAlgValuesSupported              []string `json:"dpop_signing_alg_values_supported,omitempty"`
 }
 
 // BuildAuthorizationServerMetadata constructs metadata for the given issuer URL (no trailing slash).
@@ -50,5 +51,9 @@ func BuildAuthorizationServerMetadata(issuer string) AuthorizationServerMetadata
 			CodeChallengePlain,
 		},
 		AuthorizationResponseIssParameterSupported: true,
+		DPoPSigningAlgValuesSupported: []string{
+			"RS256", "RS384", "RS512",
+			"ES256", "ES384", "ES512",
+		},
 	}
 }

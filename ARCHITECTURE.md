@@ -48,6 +48,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 7638 JWK Thumbprint | `jwk.Key.ThumbprintSHA256` over required members only (RSA/EC/oct) |
 | RFC 9278 JWK Thumbprint URI | `urn:ietf:params:oauth:jwk-thumbprint:sha-256:…` via `ThumbprintURI` / `ParseThumbprintURI` |
 | RFC 7800 JWT `cnf` | `jwt.Confirmation` (`jkt`/`jwk`/`kid`/`jku`/`x5t#S256`) for PoP-bound tokens (DPoP/mTLS follow-ups) |
+| RFC 9449 DPoP | Validate `DPoP` proofs on `/token`; issue `token_type=DPoP` with `cnf.jkt`; bind public-client refresh tokens; metadata `dpop_signing_alg_values_supported`; introspection `cnf` |
 
 ## JWT Best Current Practices (RFC 8725)
 
@@ -71,7 +72,7 @@ Aligned with [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) (OAuth 2.0 
 | No resource owner password grant | Not implemented; rejected as `unsupported_grant_type` |
 | Exact redirect URI matching | Required |
 | Refresh token rotation | On every refresh |
-| Sender-constrained access tokens | **Gap** — track DPoP (RFC 9449) and mTLS (RFC 8705) |
+| Sender-constrained access tokens | DPoP (RFC 9449) on token endpoint + `cnf.jkt`; mTLS (RFC 8705) still open |
 | Confidential client authentication | `client_secret_basic` / `client_secret_post`; secrets hashed at rest; constant-time compare |
 
 ### Threat model (authorization server)
@@ -92,7 +93,7 @@ Aligned with [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) (OAuth 2.0 
 - Prefer `S256` PKCE; treat `plain` as legacy interoperability only.
 - Keep client secrets out of source control; the example JSON is for demos.
 - Rotate signing keys via `jwa.KeySet` and publish the full set at `jwks_uri` during grace periods.
-- Until DPoP/mTLS land, treat bearer access tokens as bearer secrets: short TTL, audience restriction where possible, TLS to resource servers.
+- Prefer DPoP-bound access tokens for public clients; mTLS sender constraint remains a follow-up. Short TTL and audience restriction still apply for bearer tokens.
 
 ### Additional controls already in place
 

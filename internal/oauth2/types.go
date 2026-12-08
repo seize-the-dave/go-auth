@@ -1,7 +1,11 @@
 // Package oauth2 implements RFC 6749 OAuth 2.0 authorization server domain types.
 package oauth2
 
-import "time"
+import (
+	"time"
+
+	"go-auth/internal/jwt"
+)
 
 // GrantType identifies an OAuth 2.0 grant type (RFC 6749 section 4.5).
 type GrantType string
@@ -105,6 +109,8 @@ type AccessToken struct {
 	IssuedAt         time.Time
 	ExpiresAt        time.Time
 	RefreshTokenHash []byte // link to refresh token when issued together
+	// ConfirmationJKT is the DPoP JWK thumbprint when the token is sender-constrained (RFC 9449).
+	ConfirmationJKT string
 }
 
 // RefreshToken record for refresh grant (RFC 6749 section 6).
@@ -116,6 +122,8 @@ type RefreshToken struct {
 	Resources     []string
 	IssuedAt      time.Time
 	ExpiresAt     time.Time
+	// ConfirmationJKT binds refresh tokens for public clients using DPoP (RFC 9449).
+	ConfirmationJKT string
 }
 
 // TokenResponse is a successful token endpoint response (RFC 6749 section 5.1).
@@ -180,6 +188,8 @@ type IntrospectionResult struct {
 	TokenType string
 	Exp       int64
 	Iat       int64
+	// Confirmation is RFC 7800 cnf (e.g. jkt for DPoP-bound tokens).
+	Confirmation *jwt.Confirmation
 }
 
 // TokenRequest holds token endpoint parameters after parsing.
@@ -194,4 +204,6 @@ type TokenRequest struct {
 	ClientSecret string
 	CodeVerifier string
 	Resources    []string // RFC 8707
+	// DPoP is an optional verified proof from the DPoP header (RFC 9449).
+	DPoP *DPoPProof
 }

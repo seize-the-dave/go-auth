@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"go-auth/internal/jwt"
 	"go-auth/internal/oauth2"
 )
 
@@ -257,29 +258,41 @@ func (s *TokenStore) IntrospectToken(_ context.Context, plainToken string, hint 
 }
 
 func introspectionFromAccess(rec *oauth2.AccessToken) oauth2.IntrospectionResult {
+	tokenType := "Bearer"
+	var cnf *jwt.Confirmation
+	if rec.ConfirmationJKT != "" {
+		tokenType = oauth2.TokenTypeDPoP
+		cnf = jwt.ConfirmationJKT(rec.ConfirmationJKT)
+	}
 	return oauth2.IntrospectionResult{
-		Active:    true,
-		Scope:     rec.Scope.String(),
-		ClientID:  rec.ClientID,
-		Username:  rec.ResourceOwner,
-		Sub:       rec.ResourceOwner,
-		Aud:       append([]string(nil), rec.Resources...),
-		TokenType: "Bearer",
-		Exp:       rec.ExpiresAt.Unix(),
-		Iat:       rec.IssuedAt.Unix(),
+		Active:       true,
+		Scope:        rec.Scope.String(),
+		ClientID:     rec.ClientID,
+		Username:     rec.ResourceOwner,
+		Sub:          rec.ResourceOwner,
+		Aud:          append([]string(nil), rec.Resources...),
+		TokenType:    tokenType,
+		Exp:          rec.ExpiresAt.Unix(),
+		Iat:          rec.IssuedAt.Unix(),
+		Confirmation: cnf,
 	}
 }
 
 func introspectionFromRefresh(rec *oauth2.RefreshToken) oauth2.IntrospectionResult {
+	var cnf *jwt.Confirmation
+	if rec.ConfirmationJKT != "" {
+		cnf = jwt.ConfirmationJKT(rec.ConfirmationJKT)
+	}
 	return oauth2.IntrospectionResult{
-		Active:    true,
-		Scope:     rec.Scope.String(),
-		ClientID:  rec.ClientID,
-		Username:  rec.ResourceOwner,
-		Sub:       rec.ResourceOwner,
-		TokenType: "refresh_token",
-		Exp:       rec.ExpiresAt.Unix(),
-		Iat:       rec.IssuedAt.Unix(),
+		Active:       true,
+		Scope:        rec.Scope.String(),
+		ClientID:     rec.ClientID,
+		Username:     rec.ResourceOwner,
+		Sub:          rec.ResourceOwner,
+		TokenType:    "refresh_token",
+		Exp:          rec.ExpiresAt.Unix(),
+		Iat:          rec.IssuedAt.Unix(),
+		Confirmation: cnf,
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"go-auth/internal/jwt"
 	"go-auth/internal/oauth2"
 )
 
@@ -52,15 +53,16 @@ func writeJSON(w http.ResponseWriter, v any) error {
 }
 
 type introspectionResponse struct {
-	Active    bool     `json:"active"`
-	Scope     string   `json:"scope,omitempty"`
-	ClientID  string   `json:"client_id,omitempty"`
-	Username  string   `json:"username,omitempty"`
-	Sub       string   `json:"sub,omitempty"`
-	Aud       []string `json:"aud,omitempty"`
-	TokenType string   `json:"token_type,omitempty"`
-	Exp       int64    `json:"exp,omitempty"`
-	Iat       int64    `json:"iat,omitempty"`
+	Active    bool              `json:"active"`
+	Scope     string            `json:"scope,omitempty"`
+	ClientID  string            `json:"client_id,omitempty"`
+	Username  string            `json:"username,omitempty"`
+	Sub       string            `json:"sub,omitempty"`
+	Aud       []string          `json:"aud,omitempty"`
+	TokenType string            `json:"token_type,omitempty"`
+	Exp       int64             `json:"exp,omitempty"`
+	Iat       int64             `json:"iat,omitempty"`
+	CNF       *jwt.Confirmation `json:"cnf,omitempty"`
 }
 
 func introspectionResponseJSON(r oauth2.IntrospectionResult) introspectionResponse {
@@ -74,5 +76,6 @@ func introspectionResponseJSON(r oauth2.IntrospectionResult) introspectionRespon
 		TokenType: r.TokenType,
 		Exp:       r.Exp,
 		Iat:       r.Iat,
+		CNF:       r.Confirmation,
 	}
 }

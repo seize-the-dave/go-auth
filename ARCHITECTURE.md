@@ -43,6 +43,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 6750 Bearer token usage | `pkg/oauth2/bearer` for resource servers: parse header, validate opaque/JWT, `WWW-Authenticate` |
 | RFC 9701 JWT introspection response | `Accept: application/token-introspection+jwt`; signed response with `token_introspection` claim |
 | RFC 8725 JWT BCP | Explicit alg allowlists; `alg=none` rejected by default; prefer `iss`/`aud`/`exp` checks; `typ` discrimination for access vs introspection JWTs |
+| RFC 7638 JWK Thumbprint | `jwk.Key.ThumbprintSHA256` over required members only (RSA/EC/oct) |
 
 ## JWT Best Current Practices (RFC 8725)
 

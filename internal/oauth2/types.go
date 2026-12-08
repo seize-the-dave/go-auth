@@ -245,4 +245,9 @@ type TokenRequest struct {
 	ClientCertificate *x509.Certificate
 	// AuthorizationDetails may refine access on token requests that support it (RFC 9396).
 	AuthorizationDetails []AuthorizationDetail
+	// ClientAssertion / ClientAssertionType are RFC 7521 client authentication assertions.
+	ClientAssertion     string
+	ClientAssertionType string
+	// Assertion is the RFC 7521 authorization grant assertion (with GrantTypeJWTBearer / SAML).
+	Assertion string
 }

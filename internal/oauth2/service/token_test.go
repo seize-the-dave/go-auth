@@ -76,3 +76,59 @@ func TestParseBasicAuth(t *testing.T) {
 		t.Fatalf("got %q %q %v", id, sec, ok)
 	}
 }
+
+func TestRejectsImplicitAndPasswordGrants(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	clientStore := memory.NewClientStore()
+	codeStore := memory.NewCodeStore()
+	tokenStore := memory.NewTokenStore()
+	secret := "sec"
+	clientStore.Register(&oauth2.Client{
+		ID:           "c1",
+		SecretHash:   oauth2.HashToken(secret),
+		Type:         oauth2.ClientConfidential,
+		RedirectURIs: []string{"https://app/cb"},
+		GrantTypes:   []oauth2.GrantType{oauth2.GrantAuthorizationCode, oauth2.GrantRefreshToken},
+		Scopes:       oauth2.ParseScope("s1"),
+	})
+	authSvc := &service.AuthorizeService{
+		Clients: clientStore,
+		Codes:   codeStore,
+		Tokens:  oauth2.DefaultTokenGenerator{},
+		Auth:    memory.FixedAuthenticator{Owner: "u1"},
+		Clock:   oauth2.RealClock{},
+		Config:  oauth2.DefaultConfig(),
+	}
+	tokSvc := &service.TokenService{
+		Clients:   clientStore,
+		Codes:     codeStore,
+		Tokens:    tokenStore,
+		Generator: oauth2.DefaultTokenGenerator{},
+		Clock:     oauth2.RealClock{},
+		Config:    oauth2.DefaultConfig(),
+	}
+
+	_, err := authSvc.Authorize(ctx, oauth2.AuthorizeRequest{
+		ResponseType: oauth2.ResponseType("token"),
+		ClientID:     "c1",
+		RedirectURI:  "https://app/cb",
+		Scope:        oauth2.ParseScope("s1"),
+	})
+	if err == nil {
+		t.Fatal("expected implicit response_type=token to be rejected")
+	}
+	if oe := oauth2.AsOAuthError(err); oe.Code != oauth2.ErrUnsupportedResponseType {
+		t.Fatalf("authorize code %s", oe.Code)
+	}
+
+	_, err = tokSvc.Token(ctx, oauth2.TokenRequest{
+		GrantType: oauth2.GrantType("password"),
+	}, "c1", secret)
+	if err == nil {
+		t.Fatal("expected password grant to be rejected")
+	}
+	if oe := oauth2.AsOAuthError(err); oe.Code != oauth2.ErrUnsupportedGrantType {
+		t.Fatalf("token code %s", oe.Code)
+	}
+}

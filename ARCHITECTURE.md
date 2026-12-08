@@ -40,11 +40,42 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 
 ## Security
 
+Aligned with [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) (OAuth 2.0 Security Best Current Practice) where implemented:
+
+| RFC 9700 topic | Status in go-auth |
+|----------------|-------------------|
+| Authorization code + PKCE (public clients) | Required (`code_challenge`); S256 preferred (RFC 7636) |
+| No implicit grant (`response_type=token`) | Not implemented; metadata advertises `code` only |
+| No resource owner password grant | Not implemented; rejected as `unsupported_grant_type` |
+| Exact redirect URI matching | Required |
+| Refresh token rotation | On every refresh |
+| Sender-constrained access tokens | **Gap** — track DPoP (RFC 9449) and mTLS (RFC 8705) |
+| Confidential client authentication | `client_secret_basic` / `client_secret_post`; secrets hashed at rest; constant-time compare |
+
+### Threat model (authorization server)
+
+| Threat | Mitigations |
+|--------|-------------|
+| Authorization code interception / injection | Short-lived single-use codes; PKCE for public clients; replay revokes previously issued tokens for that code |
+| Redirect URI manipulation | Exact string match against registered URIs; no wildcards |
+| Refresh token theft / reuse | Rotate on use; store hashes only |
+| Client impersonation | Confidential clients require secret; public clients cannot use client credentials |
+| Token leakage via logs / caches | Opaque tokens hashed at rest; token responses use `Cache-Control: no-store` |
+| JWT algorithm confusion | JWS rejects `alg=none` by default; prefer RS*/ES* for multi-party validation |
+
+### Deployment guidance
+
+- Terminate TLS at the edge; never expose `/token`, `/revoke`, or `/introspect` over cleartext in production.
+- Register only HTTPS redirect URIs (except local development loopbacks).
+- Prefer `S256` PKCE; treat `plain` as legacy interoperability only.
+- Keep client secrets out of source control; the example JSON is for demos.
+- Rotate signing keys via `jwa.KeySet` and publish the full set at `jwks_uri` during grace periods.
+- Until DPoP/mTLS land, treat bearer access tokens as bearer secrets: short TTL, audience restriction where possible, TLS to resource servers.
+
+### Additional controls already in place
+
 - Opaque tokens from `crypto/rand` (≥128 bits), stored hashed (SHA-256).
-- Authorization codes are single-use with a 10-minute TTL.
-- Refresh tokens rotate on each use.
-- Authorization code replay revokes previously issued tokens for that code.
-- Redirect URIs require an exact match.
+- Authorization codes use a 10-minute TTL.
 - JWS verification rejects `alg=none` unless explicitly allowed; introspection can verify JWT access tokens when `JWTAccess` is configured.
 - Prefer asymmetric JWA algorithms (RS*/ES*) for multi-party JWT validation; treat HS* as explicitly configured shared-secret only.
 

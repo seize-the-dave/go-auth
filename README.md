@@ -62,6 +62,10 @@ Each entry in `clients` supports:
 
 `GET /.well-known/jwks.json` returns the public JWK Set (RFC 7517) for offline JWT verification.
 
+## Security (RFC 9700)
+
+Defaults follow the OAuth 2.0 Security BCP where implemented: authorization code + PKCE for public clients, no implicit or password grants, exact redirect URI matching, and refresh-token rotation. Sender-constrained tokens (DPoP / mTLS) are tracked as follow-ups. See the security section in [ARCHITECTURE.md](ARCHITECTURE.md) for the threat model and deployment notes.
+
 ## Documentation
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for layout and RFC section mapping.

@@ -21,6 +21,11 @@ func (s *Server) issuerFromRequest(r *http.Request) string {
 
 func (s *Server) handleAuthorizationServerMetadata(w http.ResponseWriter, r *http.Request) {
 	meta := oauth2.BuildAuthorizationServerMetadata(s.issuerFromRequest(r))
+	if s.Keys != nil {
+		if algs := s.Keys.Algorithms(); len(algs) > 0 {
+			meta.IntrospectionSigningAlgValuesSupported = algs
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = writeJSON(w, meta)
 }

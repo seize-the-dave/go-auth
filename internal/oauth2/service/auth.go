@@ -123,13 +123,19 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		scope = client.Scopes
 	}
 
-	owner, denied, err := s.Auth.Authenticate(ctx, req.ClientID, scope, req.State)
+	authResult, err := s.Auth.Authenticate(ctx, req.ClientID, scope, req.State)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, fmt.Errorf("authenticate: %w", err)
 	}
-	if denied {
+	if authResult.Denied {
 		err := oauth2.NewError(oauth2.ErrAccessDenied, "resource owner denied access")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	amr := oauth2.NormalizeAMR(authResult.AMR)
+	if !oauth2.AMRSatisfies(amr, client.RequiredAMR) {
+		err := oauth2.NewError(oauth2.ErrAccessDenied, "authentication methods do not satisfy required_amr")
 		recordSpanError(span, err)
 		return nil, err
 	}
@@ -146,13 +152,14 @@ func (s *AuthorizeService) Authorize(ctx context.Context, req oauth2.AuthorizeRe
 		ClientID:             client.ID,
 		RedirectURI:          req.RedirectURI,
 		Scope:                scope,
-		ResourceOwner:        owner,
+		ResourceOwner:        authResult.Subject,
 		Resources:            resources,
 		ExpiresAt:            now.Add(s.Config.AuthorizationCodeTTL),
 		PKCE:                 pkce,
 		AuthorizationDetails: oauth2.CloneAuthorizationDetails(req.AuthorizationDetails),
 		Nonce:                req.Nonce,
 		AuthTime:             now,
+		AMR:                  amr,
 	}
 	if err := s.Codes.SaveCode(ctx, code, rec); err != nil {
 		recordSpanError(span, err)

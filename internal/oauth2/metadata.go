@@ -114,7 +114,7 @@ func BuildOpenIDProviderMetadata(issuer string, idTokenAlgs []string) OpenIDProv
 		SubjectTypesSupported:             []string{"public"},
 		IDTokenSigningAlgValuesSupported:  idTokenAlgs,
 		ScopesSupported:                   as.ScopesSupported,
-		ClaimsSupported:                   []string{"sub", "iss", "aud", "exp", "iat", "auth_time", "nonce"},
+		ClaimsSupported:                   []string{"sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "amr"},
 		TokenEndpointAuthMethodsSupported: as.TokenEndpointAuthMethodsSupported,
 		CodeChallengeMethodsSupported:     as.CodeChallengeMethodsSupported,
 	}

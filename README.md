@@ -43,6 +43,7 @@ Each entry in `clients` supports:
 | `access_token_format` | `opaque` (default) or `jwt` ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html)) |
 | `access_token_audiences` | JWT `aud` values when format is `jwt` (defaults to the AS issuer) |
 | `resources` | Optional allow-list of resource indicators ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707.html)); empty allows any absolute URI |
+| `required_amr` | Optional list of [RFC 8176](https://www.rfc-editor.org/rfc/rfc8176.html) `amr` values that authentication must include (all must match) |
 
 ### Authorization code flow
 
@@ -70,6 +71,8 @@ Authorization redirects include `iss` matching that issuer (RFC 9207). Clients t
 ### OpenID Connect (ID Token + UserInfo)
 
 Authorize with `scope` including `openid` (optional `nonce`). The authorization-code token response includes a signed `id_token`. Call `GET /userinfo` with `Authorization: Bearer <access_token>` for `{"sub": ...}`. Discovery: `GET /.well-known/openid-configuration`.
+
+ID Tokens include `amr` when the authenticator reports authentication methods ([RFC 8176](https://www.rfc-editor.org/rfc/rfc8176.html)). The in-memory demo authenticator maps to `pwd` (password). Custom authenticators should return registry values such as `otp`, `mfa`, `hwk`, or `sms`. Clients may set `required_amr` to refuse weaker methods at `/authorize`.
 
 ### Token exchange (RFC 8693)
 

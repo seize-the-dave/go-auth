@@ -99,6 +99,10 @@ func TestOpenIDConnectIDTokenAndUserInfo(t *testing.T) {
 	if claims["iss"] != "https://as.example" {
 		t.Fatalf("iss=%v", claims["iss"])
 	}
+	amr, ok := claims["amr"].([]any)
+	if !ok || len(amr) != 1 || amr[0] != oauth2.AMRPassword {
+		t.Fatalf("amr=%v", claims["amr"])
+	}
 
 	ui, err := tokSvc.UserInfo(ctx, resp.AccessToken)
 	if err != nil {

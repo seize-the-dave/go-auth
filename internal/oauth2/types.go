@@ -74,6 +74,9 @@ type Client struct {
 	RequestObjectSigningAlgs []string
 	// AuthorizationDetailTypes lists allowed RAR type values (RFC 9396); empty allows any.
 	AuthorizationDetailTypes []string
+	// RequiredAMR lists RFC 8176 amr values that authentication must satisfy (all required).
+	// Empty disables the policy check.
+	RequiredAMR []string
 }
 
 // UsesJWTAccessTokens reports whether the client should receive RFC 9068 JWT access tokens.
@@ -123,6 +126,8 @@ type AuthorizationCode struct {
 	Nonce string
 	// AuthTime is when the end-user authenticated (OIDC auth_time).
 	AuthTime time.Time
+	// AMR are RFC 8176 Authentication Method Reference values from authentication.
+	AMR []string
 }
 
 // AccessToken record stored server-side; plain token is returned once to the client.

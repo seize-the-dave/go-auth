@@ -329,19 +329,25 @@ func (s *TokenStore) GetCodeIssue(_ context.Context, codePlain string) (*oauth2.
 }
 
 // FixedAuthenticator grants access for a fixed resource owner (demo / tests).
+// When AMR is empty, authentication is reported as password-based (RFC 8176 "pwd").
 type FixedAuthenticator struct {
 	Owner string
 	Deny  bool
+	AMR   []string
 }
 
 // Authenticate implements oauth2.ResourceOwnerAuthenticator.
-func (a FixedAuthenticator) Authenticate(_ context.Context, _ string, _ oauth2.Scope, _ string) (string, bool, error) {
+func (a FixedAuthenticator) Authenticate(_ context.Context, _ string, _ oauth2.Scope, _ string) (oauth2.AuthenticationResult, error) {
 	if a.Deny {
-		return "", true, nil
+		return oauth2.AuthenticationResult{Denied: true}, nil
 	}
 	owner := a.Owner
 	if owner == "" {
 		owner = "user@example.com"
 	}
-	return owner, false, nil
+	amr := oauth2.NormalizeAMR(a.AMR)
+	if len(amr) == 0 {
+		amr = []string{oauth2.AMRPassword}
+	}
+	return oauth2.AuthenticationResult{Subject: owner, AMR: amr}, nil
 }

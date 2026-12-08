@@ -66,4 +66,7 @@ func TestWellKnownOAuthAuthorizationServer(t *testing.T) {
 	if doc["jwks_uri"] != "https://as.example.com/.well-known/jwks.json" {
 		t.Fatalf("jwks_uri %v", doc["jwks_uri"])
 	}
+	if doc["authorization_response_iss_parameter_supported"] != true {
+		t.Fatalf("authorization_response_iss_parameter_supported %v", doc["authorization_response_iss_parameter_supported"])
+	}
 }

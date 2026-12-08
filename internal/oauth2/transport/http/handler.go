@@ -69,7 +69,7 @@ func (s *Server) wrap(next http.HandlerFunc) http.Handler {
 func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	params, err := parseFormRequest(r)
 	if err != nil {
-		writeAuthorizeError(w, r, s.Authorize.Clients, nil, oauth2.AsOAuthError(err))
+		s.writeAuthorizeError(w, r, nil, oauth2.AsOAuthError(err))
 		return
 	}
 	req := oauth2.AuthorizeRequest{
@@ -84,11 +84,11 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 
 	result, err := s.Authorize.Authorize(r.Context(), req)
 	if err != nil {
-		writeAuthorizeError(w, r, s.Authorize.Clients, &req, oauth2.AsOAuthError(err))
+		s.writeAuthorizeError(w, r, &req, oauth2.AsOAuthError(err))
 		return
 	}
 
-	redirect, err := buildAuthorizeRedirect(req.RedirectURI, result.Code, result.State, "", "")
+	redirect, err := buildAuthorizeRedirect(req.RedirectURI, result.Code, result.State, "", "", s.issuerFromRequest(r))
 	if err != nil {
 		http.Error(w, "server error", http.StatusInternalServerError)
 		return
@@ -202,15 +202,15 @@ func parseFormRequest(r *http.Request) (url.Values, error) {
 	return r.Form, nil
 }
 
-func writeAuthorizeError(w http.ResponseWriter, r *http.Request, clients oauth2.ClientStore, req *oauth2.AuthorizeRequest, oe *oauth2.Error) {
+func (s *Server) writeAuthorizeError(w http.ResponseWriter, r *http.Request, req *oauth2.AuthorizeRequest, oe *oauth2.Error) {
 	state := ""
 	redirectURI := ""
 	if req != nil {
 		state = req.State
 		redirectURI = req.RedirectURI
 	}
-	if req != nil && authorizeMayRedirect(r.Context(), clients, req, oe) {
-		loc, errBuild := buildAuthorizeRedirect(redirectURI, "", state, string(oe.Code), oe.Description)
+	if req != nil && authorizeMayRedirect(r.Context(), s.Authorize.Clients, req, oe) {
+		loc, errBuild := buildAuthorizeRedirect(redirectURI, "", state, string(oe.Code), oe.Description, s.issuerFromRequest(r))
 		if errBuild == nil {
 			http.Redirect(w, r, loc, http.StatusFound)
 			return
@@ -236,7 +236,9 @@ func authorizeMayRedirect(ctx context.Context, clients oauth2.ClientStore, req *
 	}
 }
 
-func buildAuthorizeRedirect(base, code, state, errCode, errDesc string) (string, error) {
+// buildAuthorizeRedirect builds the client redirect Location per RFC 6749,
+// including the iss parameter from RFC 9207 when issuer is non-empty.
+func buildAuthorizeRedirect(base, code, state, errCode, errDesc, issuer string) (string, error) {
 	u, err := url.Parse(base)
 	if err != nil {
 		return "", err
@@ -253,6 +255,9 @@ func buildAuthorizeRedirect(base, code, state, errCode, errDesc string) (string,
 	}
 	if state != "" {
 		q.Set("state", state)
+	}
+	if issuer != "" {
+		q.Set("iss", issuer)
 	}
 	u.RawQuery = q.Encode()
 	return u.String(), nil

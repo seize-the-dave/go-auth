@@ -12,9 +12,9 @@ const (
 	ClientAssertionTypeJWTBearer = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
 	// GrantTypeJWTBearer is the JWT bearer authorization grant (RFC 7523).
 	GrantTypeJWTBearer GrantType = "urn:ietf:params:oauth:grant-type:jwt-bearer"
-	// ClientAssertionTypeSAML2Bearer is reserved for RFC 7522 profiles.
+	// ClientAssertionTypeSAML2Bearer is the SAML 2.0 client authentication assertion type (RFC 7522).
 	ClientAssertionTypeSAML2Bearer = "urn:ietf:params:oauth:client-assertion-type:saml2-bearer"
-	// GrantTypeSAML2Bearer is reserved for RFC 7522 profiles.
+	// GrantTypeSAML2Bearer is the SAML 2.0 bearer authorization grant (RFC 7522).
 	GrantTypeSAML2Bearer GrantType = "urn:ietf:params:oauth:grant-type:saml2-bearer"
 
 	ClientAuthPrivateKeyJWT   = "private_key_jwt"

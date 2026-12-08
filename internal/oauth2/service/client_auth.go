@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"go-auth/internal/oauth2"
 )
@@ -79,15 +80,23 @@ func authenticateClientAssertion(ctx context.Context, clients oauth2.ClientStore
 	if assertions == nil {
 		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "assertion client authentication is not configured")
 	}
-	// RFC 10070: client authentication JWT aud MUST be the AS issuer as its sole value.
 	if issuer == "" {
 		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "issuer is required for assertion client authentication")
 	}
-	claims, err := assertions.Verify(req.ClientAssertionType, req.ClientAssertion, oauth2.AssertionForClientAuth, oauth2.AssertionValidateOptions{
-		RequireSoleAudience: oauth2.IssuerAudience(issuer),
-		RequireSubject:      true,
-		InvalidCode:         oauth2.ErrInvalidClient,
-	})
+	opts := oauth2.AssertionValidateOptions{
+		RequireSubject: true,
+		InvalidCode:    oauth2.ErrInvalidClient,
+	}
+	switch req.ClientAssertionType {
+	case oauth2.ClientAssertionTypeJWTBearer:
+		// RFC 10070: client authentication JWT aud MUST be the AS issuer as its sole value.
+		opts.RequireSoleAudience = oauth2.IssuerAudience(issuer)
+	default:
+		// RFC 7522 SAML (and other profiles): audience may be issuer or token endpoint.
+		tokenEndpoint := strings.TrimRight(issuer, "/") + "/token"
+		opts.ExpectedAudiences = oauth2.AssertionAudiencesForAS(issuer, tokenEndpoint)
+	}
+	claims, err := assertions.Verify(req.ClientAssertionType, req.ClientAssertion, oauth2.AssertionForClientAuth, opts)
 	if err != nil {
 		// Normalize profile errors to invalid_client for client authentication.
 		oe := oauth2.AsOAuthError(err)
@@ -107,8 +116,9 @@ func authenticateClientAssertion(ctx context.Context, clients oauth2.ClientStore
 	if claims.Subject != "" && claims.Subject != clientID {
 		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "assertion subject mismatch")
 	}
-	if claims.Issuer != "" && claims.Issuer != clientID {
-		// For self-issued client assertions, iss is typically the client_id (RFC 7523).
+	// RFC 7523 JWT client assertions are self-issued (iss == client_id).
+	// RFC 7522 SAML client assertions are typically issued by an IdP (iss != client_id).
+	if req.ClientAssertionType == oauth2.ClientAssertionTypeJWTBearer && claims.Issuer != "" && claims.Issuer != clientID {
 		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "assertion issuer mismatch")
 	}
 

@@ -55,6 +55,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 9396 RAR | `authorization_details` on authorize/PAR/token; persisted on codes/tokens; introspection + JWT claim; metadata `authorization_details_types_supported` |
 | RFC 7521 Assertions | Shared assertion claim validation + `AssertionRegistry` profiles; client_assertion auth and jwt/saml bearer grant hooks |
 | RFC 7523 JWT Bearer | `JWTBearerGrantProfile` (trusted issuer JWKS) + `ClientAssertionJWTProfile` (`private_key_jwt` via client JWKS); `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` |
+| RFC 7522 SAML 2.0 Bearer | `SAML2BearerGrantProfile` + `ClientAssertionSAML2Profile`; base64url Assertion XML; XML-DSig via trusted IdP certs; bearer SubjectConfirmation + Recipient |
 | RFC 10070 Assertion aud | Client-auth JWT `aud` must be sole AS issuer; grants may use issuer or token endpoint; `typ=client-authentication+jwt` accepted (missing typ allowed) |
 
 ## JWT Best Current Practices (RFC 8725)

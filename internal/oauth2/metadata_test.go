@@ -24,4 +24,7 @@ func TestBuildAuthorizationServerMetadata(t *testing.T) {
 	if m.JWKSURI != "https://as.example.com/.well-known/jwks.json" {
 		t.Fatalf("jwks_uri %q", m.JWKSURI)
 	}
+	if !m.AuthorizationResponseIssParameterSupported {
+		t.Fatal("expected authorization_response_iss_parameter_supported")
+	}
 }

@@ -60,6 +60,8 @@ Each entry in `clients` supports:
 
 `GET /.well-known/oauth-authorization-server` returns RFC 8414 metadata (includes `jwks_uri`). Set issuer with `-issuer` (default `http://localhost:8080`).
 
+Authorization redirects include `iss` matching that issuer (RFC 9207). Clients that talk to multiple authorization servers should reject responses whose `iss` does not match the expected metadata `issuer`. Production issuers should use the `https` scheme with no query or fragment.
+
 `GET /.well-known/jwks.json` returns the public JWK Set (RFC 7517) for offline JWT verification.
 
 ## Security (RFC 9700)

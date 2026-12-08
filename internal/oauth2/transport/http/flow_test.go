@@ -53,6 +53,9 @@ func TestAuthorizationCodeFlow(t *testing.T) {
 	if code == "" {
 		t.Fatal("missing code")
 	}
+	if got := u.Query().Get("iss"); got != "https://as.example.com" {
+		t.Fatalf("iss %q", got)
+	}
 
 	form := url.Values{
 		"grant_type":   {"authorization_code"},
@@ -96,6 +99,43 @@ func TestAuthorizationCodeFlow(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("refresh status %d", resp.StatusCode)
+	}
+}
+
+func TestAuthorizeErrorIncludesIssuer(t *testing.T) {
+	t.Parallel()
+	srv, _ := newTestServer(t)
+	client := &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	authURL := srv.URL + "/authorize?" + url.Values{
+		"response_type": {"token"},
+		"client_id":     {"test-client"},
+		"redirect_uri":  {"https://client.example/cb"},
+		"state":         {"mixup"},
+	}.Encode()
+	resp, err := client.Get(authURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+	u, err := url.Parse(resp.Header.Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Query().Get("error") != "unsupported_response_type" {
+		t.Fatalf("error %q", u.Query().Get("error"))
+	}
+	if got := u.Query().Get("iss"); got != "https://as.example.com" {
+		t.Fatalf("iss %q", got)
+	}
+	if u.Query().Get("state") != "mixup" {
+		t.Fatalf("state %q", u.Query().Get("state"))
 	}
 }
 
@@ -157,6 +197,10 @@ func newTestServer(t *testing.T) (*httptest.Server, string) {
 		Clock:     oauth2.RealClock{},
 		Config:    cfg,
 	}
-	httpSrv := &oauthhttp.Server{Authorize: authorizeSvc, Token: tokenSvc}
+	httpSrv := &oauthhttp.Server{
+		Authorize: authorizeSvc,
+		Token:     tokenSvc,
+		Issuer:    "https://as.example.com",
+	}
 	return httptest.NewServer(httpSrv.Handler()), secret
 }

@@ -137,6 +137,8 @@ type AccessToken struct {
 	ConfirmationX5TS256 string
 	// AuthorizationDetails are RFC 9396 rich authorization details.
 	AuthorizationDetails []AuthorizationDetail
+	// ActorSubject is the RFC 8693 actor (act.sub) when issued via token exchange.
+	ActorSubject string
 }
 
 // RefreshToken record for refresh grant (RFC 6749 section 6).
@@ -163,6 +165,8 @@ type TokenResponse struct {
 	ExpiresIn    int64
 	RefreshToken string
 	Scope        string
+	// IssuedTokenType is required for RFC 8693 token exchange responses.
+	IssuedTokenType string
 }
 
 // AuthorizeRequest holds validated authorization endpoint parameters.
@@ -225,6 +229,8 @@ type IntrospectionResult struct {
 	Confirmation *jwt.Confirmation
 	// AuthorizationDetails are RFC 9396 rich authorization details.
 	AuthorizationDetails []AuthorizationDetail
+	// Act is the RFC 8693 actor claim when present.
+	Act map[string]any
 }
 
 // TokenRequest holds token endpoint parameters after parsing.
@@ -250,4 +256,11 @@ type TokenRequest struct {
 	ClientAssertionType string
 	// Assertion is the RFC 7521 authorization grant assertion (with GrantTypeJWTBearer / SAML).
 	Assertion string
+	// Token exchange (RFC 8693).
+	SubjectToken       string
+	SubjectTokenType   string
+	ActorToken         string
+	ActorTokenType     string
+	RequestedTokenType string
+	Audiences          []string // logical audience names (RFC 8693 audience parameter)
 }

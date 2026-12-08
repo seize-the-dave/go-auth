@@ -267,7 +267,7 @@ func introspectionFromAccess(rec *oauth2.AccessToken) oauth2.IntrospectionResult
 	case rec.ConfirmationX5TS256 != "":
 		cnf = &jwt.Confirmation{X5TSHA256: rec.ConfirmationX5TS256}
 	}
-	return oauth2.IntrospectionResult{
+	res := oauth2.IntrospectionResult{
 		Active:               true,
 		Scope:                rec.Scope.String(),
 		ClientID:             rec.ClientID,
@@ -280,6 +280,10 @@ func introspectionFromAccess(rec *oauth2.AccessToken) oauth2.IntrospectionResult
 		Confirmation:         cnf,
 		AuthorizationDetails: oauth2.CloneAuthorizationDetails(rec.AuthorizationDetails),
 	}
+	if rec.ActorSubject != "" {
+		res.Act = map[string]any{"sub": rec.ActorSubject}
+	}
+	return res
 }
 
 func introspectionFromRefresh(rec *oauth2.RefreshToken) oauth2.IntrospectionResult {

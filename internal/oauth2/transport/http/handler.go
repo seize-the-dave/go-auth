@@ -137,6 +137,12 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		ClientAssertion:     params.Get("client_assertion"),
 		ClientAssertionType: params.Get("client_assertion_type"),
 		Assertion:           params.Get("assertion"),
+		SubjectToken:        params.Get("subject_token"),
+		SubjectTokenType:    params.Get("subject_token_type"),
+		ActorToken:          params.Get("actor_token"),
+		ActorTokenType:      params.Get("actor_token_type"),
+		RequestedTokenType:  params.Get("requested_token_type"),
+		Audiences:           params["audience"],
 	}
 	if raw := params.Get("authorization_details"); raw != "" {
 		details, errDetails := oauth2.ParseAuthorizationDetails(raw)

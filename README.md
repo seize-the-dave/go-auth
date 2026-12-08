@@ -47,6 +47,12 @@ Each entry in `clients` supports:
 
 `POST /token` with `grant_type=client_credentials` and Basic auth.
 
+### Device authorization (RFC 8628)
+
+1. Device: `POST /device_authorization` with `client_id` (`tv-device` in the example config).
+2. User opens `verification_uri` or `verification_uri_complete` and approves the `user_code` at `/device`.
+3. Device polls `POST /token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code` and `device_code`.
+
 ### Discovery
 
 `GET /.well-known/oauth-authorization-server` returns RFC 8414 metadata. Set issuer with `-issuer` (default `http://localhost:8080`).

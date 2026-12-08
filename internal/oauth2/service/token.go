@@ -16,6 +16,7 @@ import (
 type TokenService struct {
 	Clients    oauth2.ClientStore
 	Codes      oauth2.CodeStore
+	Devices    oauth2.DeviceStore
 	Tokens     oauth2.TokenStore
 	Generator  oauth2.TokenGenerator
 	Clock      oauth2.Clock
@@ -37,6 +38,8 @@ func (s *TokenService) Token(ctx context.Context, req oauth2.TokenRequest, basic
 		return s.clientCredentials(ctx, span, req, basicClientID, basicClientSecret)
 	case oauth2.GrantRefreshToken:
 		return s.refreshToken(ctx, span, req, basicClientID, basicClientSecret)
+	case oauth2.GrantDeviceCode:
+		return s.deviceCode(ctx, span, req, basicClientID, basicClientSecret)
 	default:
 		err := oauth2.NewError(oauth2.ErrUnsupportedGrantType, "grant type not supported")
 		recordSpanError(span, err)
@@ -240,32 +243,79 @@ func (s *TokenService) issueBearerTokens(ctx context.Context, clientID string, s
 }
 
 func (s *TokenService) authenticateClient(ctx context.Context, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.Client, error) {
-	hasBasic := basicID != "" || basicSecret != ""
-	hasBody := req.ClientID != "" || req.ClientSecret != ""
-	if hasBasic && hasBody {
-		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "multiple authentication methods")
-	}
+	return authenticateClientStatic(ctx, s.Clients, req, basicID, basicSecret)
+}
 
-	clientID := req.ClientID
-	clientSecret := req.ClientSecret
-	if hasBasic {
-		clientID = basicID
-		clientSecret = basicSecret
-	}
-	if clientID == "" {
-		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "client authentication failed")
-	}
-
-	client, err := s.Clients.GetClient(ctx, clientID)
+func (s *TokenService) deviceCode(ctx context.Context, span telemetry.Span, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.TokenResponse, error) {
+	client, err := s.authenticateClient(ctx, req, basicID, basicSecret)
 	if err != nil {
-		return nil, oauth2.NewError(oauth2.ErrInvalidClient, "client authentication failed")
+		recordSpanError(span, err)
+		return nil, err
 	}
-	if client.Type == oauth2.ClientConfidential {
-		if !oauth2.SecretEqual(clientSecret, client.SecretHash) {
-			return nil, oauth2.NewError(oauth2.ErrInvalidClient, "client authentication failed")
-		}
+	if !client.AllowsGrant(oauth2.GrantDeviceCode) {
+		err := oauth2.NewError(oauth2.ErrUnauthorizedClient, "grant not allowed")
+		recordSpanError(span, err)
+		return nil, err
 	}
-	return client, nil
+	if req.DeviceCode == "" {
+		err := oauth2.NewError(oauth2.ErrInvalidRequest, "device_code is required")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if s.Devices == nil {
+		err := oauth2.NewError(oauth2.ErrServerError, "device store not configured")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	now := s.Clock.Now()
+	_, tooFast, err := s.Devices.RecordPoll(ctx, req.DeviceCode, now)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if tooFast {
+		err := oauth2.NewError(oauth2.ErrSlowDown, "slow down polling")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	rec, err := s.Devices.GetByDeviceCode(ctx, req.DeviceCode)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if rec.ClientID != client.ID {
+		err := oauth2.NewError(oauth2.ErrInvalidGrant, "device code mismatch")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if now.After(rec.ExpiresAt) || rec.Consumed {
+		err := oauth2.NewError(oauth2.ErrExpiredToken, "device code expired")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if rec.Denied {
+		err := oauth2.NewError(oauth2.ErrAccessDenied, "authorization denied")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if !rec.Approved {
+		err := oauth2.NewError(oauth2.ErrAuthorizationPending, "authorization pending")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	resp, _, _, err := s.issueBearerTokens(ctx, client.ID, rec.Scope, rec.ResourceOwner, true)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	_ = s.Devices.ConsumeDevice(ctx, req.DeviceCode)
+	s.recordTokenMetric(ctx, string(oauth2.GrantDeviceCode), true)
+	span.SetAttributes(attribute.String("client_id", client.ID))
+	span.SetStatus(codes.Ok, "")
+	return resp, nil
 }
 
 // ParseBasicAuth decodes RFC 6749 section 2.3.1 client password authentication.

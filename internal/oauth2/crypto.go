@@ -50,3 +50,7 @@ func (DefaultTokenGenerator) AccessToken() (string, error) {
 func (DefaultTokenGenerator) RefreshToken() (string, error) {
 	return SecureRandomString(128)
 }
+
+func (DefaultTokenGenerator) DeviceCode() (string, error) {
+	return SecureRandomString(128)
+}

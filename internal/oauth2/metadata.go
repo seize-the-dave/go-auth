@@ -9,6 +9,7 @@ type AuthorizationServerMetadata struct {
 	TokenEndpoint                     string   `json:"token_endpoint"`
 	RevocationEndpoint                string   `json:"revocation_endpoint,omitempty"`
 	IntrospectionEndpoint             string   `json:"introspection_endpoint,omitempty"`
+	DeviceAuthorizationEndpoint       string   `json:"device_authorization_endpoint,omitempty"`
 	ResponseTypesSupported            []string `json:"response_types_supported"`
 	GrantTypesSupported               []string `json:"grant_types_supported"`
 	TokenEndpointAuthMethodsSupported []string `json:"token_endpoint_auth_methods_supported"`
@@ -24,7 +25,8 @@ func BuildAuthorizationServerMetadata(issuer string) AuthorizationServerMetadata
 		AuthorizationEndpoint: base + "/authorize",
 		TokenEndpoint:         base + "/token",
 		RevocationEndpoint:    base + "/revoke",
-		IntrospectionEndpoint: base + "/introspect",
+		IntrospectionEndpoint:       base + "/introspect",
+		DeviceAuthorizationEndpoint: base + "/device_authorization",
 		ResponseTypesSupported: []string{
 			string(ResponseTypeCode),
 		},
@@ -32,6 +34,7 @@ func BuildAuthorizationServerMetadata(issuer string) AuthorizationServerMetadata
 			string(GrantAuthorizationCode),
 			string(GrantClientCredentials),
 			string(GrantRefreshToken),
+			string(GrantDeviceCode),
 		},
 		TokenEndpointAuthMethodsSupported: []string{
 			"client_secret_basic",

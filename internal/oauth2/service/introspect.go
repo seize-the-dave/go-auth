@@ -2,7 +2,10 @@ package service
 
 import (
 	"context"
+	"fmt"
 
+	"go-auth/internal/jws"
+	"go-auth/internal/jwt"
 	"go-auth/internal/oauth2"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -40,7 +43,69 @@ func (s *TokenService) Introspect(ctx context.Context, req oauth2.IntrospectRequ
 		recordSpanError(span, err)
 		return oauth2.IntrospectionResult{Active: false}, oauth2.NewError(oauth2.ErrServerError, "introspection failed")
 	}
-	span.SetAttributes(attribute.Bool("active", result.Active))
+	if result.Active {
+		span.SetAttributes(attribute.Bool("active", true))
+		span.SetStatus(codes.Ok, "")
+		return result, nil
+	}
+
+	// Opaque lookup missed; optionally verify a JWT access token (RFC 7515).
+	if s.JWTAccess != nil && jws.LooksLikeCompact(req.Token) {
+		tok, vErr := s.JWTAccess.Verify(req.Token)
+		if vErr != nil {
+			span.SetAttributes(attribute.Bool("active", false), attribute.String("jwt_verify", "failed"))
+			span.SetStatus(codes.Ok, "")
+			return oauth2.IntrospectionResult{Active: false}, nil
+		}
+		result = introspectionFromJWT(tok)
+		span.SetAttributes(attribute.Bool("active", result.Active), attribute.String("token_format", "jwt"))
+		span.SetStatus(codes.Ok, "")
+		return result, nil
+	}
+
+	span.SetAttributes(attribute.Bool("active", false))
 	span.SetStatus(codes.Ok, "")
 	return result, nil
+}
+
+func introspectionFromJWT(tok *jwt.Token) oauth2.IntrospectionResult {
+	if tok == nil {
+		return oauth2.IntrospectionResult{Active: false}
+	}
+	c := tok.Claims
+	res := oauth2.IntrospectionResult{
+		Active:    true,
+		TokenType: "Bearer",
+		Sub:       c.Subject,
+		Username:  c.Subject,
+	}
+	if c.ExpiresAt != nil && !c.ExpiresAt.IsZero() {
+		res.Exp = c.ExpiresAt.Unix()
+	}
+	if c.IssuedAt != nil && !c.IssuedAt.IsZero() {
+		res.Iat = c.IssuedAt.Unix()
+	}
+	if scope, ok := stringClaim(c.Private, "scope"); ok {
+		res.Scope = scope
+	}
+	if cid, ok := stringClaim(c.Private, "client_id"); ok {
+		res.ClientID = cid
+	}
+	return res
+}
+
+func stringClaim(private map[string]any, name string) (string, bool) {
+	if private == nil {
+		return "", false
+	}
+	v, ok := private[name]
+	if !ok {
+		return "", false
+	}
+	switch s := v.(type) {
+	case string:
+		return s, true
+	default:
+		return fmt.Sprint(s), true
+	}
 }

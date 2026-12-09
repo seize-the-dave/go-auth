@@ -140,6 +140,7 @@ func main() {
 	}
 	registrationSvc := &service.RegistrationService{
 		Clients:    clientStore,
+		Tokens:     tokenStore,
 		Clock:      clock,
 		Issuer:     *issuer,
 		Policy:     regPolicy,

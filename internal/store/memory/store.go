@@ -43,13 +43,26 @@ func (s *ClientStore) SaveClient(_ context.Context, c *oauth2.Client) error {
 	cp.TLSClientCertificateThumbprints = append([]string(nil), c.TLSClientCertificateThumbprints...)
 	cp.AuthorizationDetailTypes = append([]string(nil), c.AuthorizationDetailTypes...)
 	cp.RequiredAMR = append([]string(nil), c.RequiredAMR...)
+	cp.Contacts = append([]string(nil), c.Contacts...)
 	if len(c.SecretHash) > 0 {
 		cp.SecretHash = append([]byte(nil), c.SecretHash...)
+	} else {
+		cp.SecretHash = nil
 	}
 	if len(c.RegistrationAccessTokenHash) > 0 {
 		cp.RegistrationAccessTokenHash = append([]byte(nil), c.RegistrationAccessTokenHash...)
+	} else {
+		cp.RegistrationAccessTokenHash = nil
 	}
 	s.clients[c.ID] = &cp
+	return nil
+}
+
+// DeleteClient implements oauth2.ClientStore.
+func (s *ClientStore) DeleteClient(_ context.Context, clientID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.clients, clientID)
 	return nil
 }
 
@@ -70,6 +83,7 @@ func (s *ClientStore) GetClient(_ context.Context, clientID string) (*oauth2.Cli
 	cp.TLSClientCertificateThumbprints = append([]string(nil), c.TLSClientCertificateThumbprints...)
 	cp.AuthorizationDetailTypes = append([]string(nil), c.AuthorizationDetailTypes...)
 	cp.RequiredAMR = append([]string(nil), c.RequiredAMR...)
+	cp.Contacts = append([]string(nil), c.Contacts...)
 	if len(c.SecretHash) > 0 {
 		cp.SecretHash = append([]byte(nil), c.SecretHash...)
 	}
@@ -351,6 +365,23 @@ func introspectionFromRefresh(rec *oauth2.RefreshToken) oauth2.IntrospectionResu
 		res.AuthTime = rec.AuthTime.Unix()
 	}
 	return res
+}
+
+// RevokeClientTokens implements oauth2.TokenStore.
+func (s *TokenStore) RevokeClientTokens(_ context.Context, clientID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, rec := range s.access {
+		if rec.ClientID == clientID {
+			delete(s.access, k)
+		}
+	}
+	for k, rec := range s.refresh {
+		if rec.ClientID == clientID {
+			delete(s.refresh, k)
+		}
+	}
+	return nil
 }
 
 // MarkCodeIssued implements oauth2.TokenStore.

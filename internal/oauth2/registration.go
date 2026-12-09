@@ -29,6 +29,13 @@ type RegistrationRequest struct {
 	ApplicationType string `json:"application_type,omitempty"`
 }
 
+// RegistrationUpdateRequest is the JSON body for PUT /register/{client_id} (RFC 7592 §2.2).
+type RegistrationUpdateRequest struct {
+	ClientID     string `json:"client_id"`
+	ClientSecret string `json:"client_secret,omitempty"`
+	RegistrationRequest
+}
+
 // RegistrationResponse is returned on successful registration (RFC 7591 §3.2.1).
 type RegistrationResponse struct {
 	ClientID                string   `json:"client_id"`

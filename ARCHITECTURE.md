@@ -34,6 +34,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 7662 Token introspection | `POST /introspect`, client auth, `active` + token metadata |
 | RFC 8414 Authorization server metadata | `GET /.well-known/oauth-authorization-server` |
 | RFC 7591 Dynamic Client Registration | `POST /register`; metadata `registration_endpoint`; open or initial-access-token policy |
+| RFC 7592 Dynamic Client Registration Management | `GET`/`PUT`/`DELETE /register/{client_id}` with registration access token; credential rotation |
 | RFC 9728 Protected resource metadata | `GET /.well-known/oauth-protected-resource`; AS `protected_resources`; bearer `resource_metadata` |
 | RFC 8628 Device authorization grant | `POST /device_authorization`, `GET/POST /device`, device_code grant on `/token` |
 | RFC 7519 JSON Web Token (JWT) | `internal/jwt` claims set, base64url compact form, `exp`/`nbf` validation |
@@ -149,9 +150,11 @@ WWW-Authenticate: Bearer error="insufficient_user_authentication",
 
 Replace `memory` stores with persistent implementations of `oauth2.CodeStore` and `oauth2.TokenStore`. Clients load from JSON via `internal/config` (`-clients-file` / `GO_AUTH_CLIENTS_FILE`) into `memory.ClientStore`, and may also be created at runtime via RFC 7591 `POST /register` (`ClientStore.SaveClient`). Signing keys load from JSON+PEM via `-keys-file` / `GO_AUTH_KEYS_FILE` into `jwa.KeySet` for JWKS. Swap `memory.FixedAuthenticator` for a real login and consent UI; return RFC 8176 `amr` values on `AuthenticationResult` (demo default is `pwd`).
 
-### Dynamic client registration (RFC 7591)
+### Dynamic client registration (RFC 7591 / RFC 7592)
 
-- Endpoint: `POST /register` with `application/json` client metadata; response `201` includes `client_id`, optional `client_secret`, and `registration_access_token`.
+- Endpoint: `POST /register` with `application/json` client metadata; response `201` includes `client_id`, optional `client_secret`, `registration_access_token`, and `registration_client_uri`.
+- Management: `GET`/`PUT`/`DELETE` on `registration_client_uri` (`/register/{client_id}`) authenticated with the registration access token (Bearer).
+- `GET` rotates the registration access token; `PUT` replaces metadata and rotates registration access token plus `client_secret` for confidential clients; `DELETE` removes the client and revokes its tokens.
 - Redirect URIs are validated with `ValidateRegisteredRedirectURI` (same rules as static config / RFC 8252).
 - **Policy:** open registration is the demo default (`-registration-open=true`). Production SHOULD set `-registration-open=false` and `-registration-initial-access-token` (or `GO_AUTH_REGISTRATION_*` env vars) so registration requires a Bearer initial access token (RFC 7591 §3.1.1).
-- Client management (RFC 7592) using `registration_client_uri` / registration access tokens is a follow-up.
+- Statically configured clients (JSON file) have no registration access token and cannot use the management endpoint.

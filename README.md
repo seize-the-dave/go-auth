@@ -16,7 +16,7 @@ Use this when you need to deploy an AS/OP that clients and resource servers can 
 | OpenID Connect | ID Tokens, UserInfo, Discovery (`.well-known/openid-configuration`) |
 | Discovery | RFC 8414 AS metadata, RFC 9728 protected resource metadata, JWKS (`/.well-known/jwks.json`) |
 | Tokens | Opaque or JWT access tokens (RFC 9068), refresh rotation, revocation (RFC 7009), introspection (RFC 7662 / JWT RFC 9701) |
-| Client / app profiles | Confidential & public clients, native apps (RFC 8252), PKCE (RFC 7636), PAR (RFC 9126), JAR (RFC 9101), dynamic registration (RFC 7591) |
+| Client / app profiles | Confidential & public clients, native apps (RFC 8252), PKCE (RFC 7636), PAR (RFC 9126), JAR (RFC 9101), dynamic registration + management (RFC 7591 / 7592) |
 | Sender constraint | DPoP (RFC 9449), mTLS certificate-bound tokens (RFC 8705) |
 | Step-up | ACR / `max_age` (RFC 9470), `amr` (RFC 8176) |
 | Security BCP | Aligned with RFC 9700 where implemented (no implicit or password grants) |
@@ -127,6 +127,7 @@ Keep secrets out of source control; the example file is for demos only.
 | `POST` | `/token` | Token endpoint |
 | `POST` | `/par` | Pushed authorization requests (RFC 9126) |
 | `POST` | `/register` | Dynamic client registration (RFC 7591) |
+| `GET`/`PUT`/`DELETE` | `/register/{client_id}` | Client configuration management (RFC 7592) |
 | `POST` | `/revoke` | Token revocation (RFC 7009) |
 | `POST` | `/introspect` | Token introspection (RFC 7662; JWT responses via `Accept: application/token-introspection+jwt`) |
 | `GET`/`POST` | `/userinfo` | OIDC UserInfo |
@@ -159,9 +160,9 @@ Resource servers can validate Bearer tokens and emit RFC 6750 / step-up challeng
 2. User opens `verification_uri` / `verification_uri_complete` and approves at `/device`.
 3. Device polls `POST /token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code`.
 
-### Dynamic client registration (RFC 7591)
+### Dynamic client registration (RFC 7591 / RFC 7592)
 
-`POST /register` with JSON metadata (`redirect_uris`, `scope`, optional `grant_types` / `token_endpoint_auth_method`). The response is `201` with `client_id`, optional `client_secret`, and `registration_access_token`. Metadata advertises `registration_endpoint`.
+`POST /register` with JSON metadata (`redirect_uris`, `scope`, optional `grant_types` / `token_endpoint_auth_method`). The response is `201` with `client_id`, optional `client_secret`, `registration_access_token`, and `registration_client_uri`. Manage that client with Bearer `registration_access_token` on `GET`/`PUT`/`DELETE` `{registration_client_uri}`. Metadata advertises `registration_endpoint`.
 
 ### Step-up (RFC 9470)
 

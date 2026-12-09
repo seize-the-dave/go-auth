@@ -41,6 +41,9 @@ func TestBuildAuthorizationServerMetadata(t *testing.T) {
 	if m.RegistrationEndpoint != "https://as.example.com/register" {
 		t.Fatalf("registration %q", m.RegistrationEndpoint)
 	}
+	if m.BackchannelAuthenticationEndpoint != "https://as.example.com/bc_authorize" {
+		t.Fatalf("ciba %q", m.BackchannelAuthenticationEndpoint)
+	}
 	if m.JWKSURI != "https://as.example.com/.well-known/jwks.json" {
 		t.Fatalf("jwks_uri %q", m.JWKSURI)
 	}

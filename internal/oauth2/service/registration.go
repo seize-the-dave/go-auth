@@ -378,7 +378,7 @@ func parseRegistrationGrantTypes(in []string) ([]oauth2.GrantType, error) {
 		gt := oauth2.GrantType(strings.TrimSpace(raw))
 		switch gt {
 		case oauth2.GrantAuthorizationCode, oauth2.GrantClientCredentials, oauth2.GrantRefreshToken,
-			oauth2.GrantDeviceCode, oauth2.GrantTypeJWTBearer, oauth2.GrantTypeSAML2Bearer, oauth2.GrantTypeTokenExchange:
+			oauth2.GrantDeviceCode, oauth2.GrantCIBA, oauth2.GrantTypeJWTBearer, oauth2.GrantTypeSAML2Bearer, oauth2.GrantTypeTokenExchange:
 			if _, ok := seen[gt]; ok {
 				continue
 			}

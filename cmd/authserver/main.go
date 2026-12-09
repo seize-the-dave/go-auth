@@ -67,6 +67,7 @@ func main() {
 
 	codeStore := memory.NewCodeStore()
 	deviceStore := memory.NewDeviceStore()
+	cibaStore := memory.NewCIBAStore()
 	tokenStore := memory.NewTokenStore()
 	parStore := memory.NewPARStore()
 
@@ -99,6 +100,7 @@ func main() {
 		Clients:    clientStore,
 		Codes:      codeStore,
 		Devices:    deviceStore,
+		CIBA:       cibaStore,
 		Tokens:     tokenStore,
 		Generator:  gen,
 		Clock:      clock,
@@ -120,6 +122,16 @@ func main() {
 	deviceSvc := &service.DeviceService{
 		Clients:    clientStore,
 		Devices:    deviceStore,
+		Generator:  gen,
+		Auth:       memory.FixedAuthenticator{Owner: "demo-user"},
+		Clock:      clock,
+		Config:     cfg,
+		Issuer:     *issuer,
+		Instrument: inst,
+	}
+	cibaSvc := &service.CIBAService{
+		Clients:    clientStore,
+		CIBA:       cibaStore,
 		Generator:  gen,
 		Auth:       memory.FixedAuthenticator{Owner: "demo-user"},
 		Clock:      clock,
@@ -168,6 +180,7 @@ func main() {
 		Authorize:    authorizeSvc,
 		Token:        tokenSvc,
 		Device:       deviceSvc,
+		CIBA:         cibaSvc,
 		PAR:          parSvc,
 		Registration: registrationSvc,
 		Keys:         keySet,

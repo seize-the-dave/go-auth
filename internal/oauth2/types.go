@@ -102,6 +102,10 @@ type Client struct {
 	JWKSURI         string
 	SoftwareID      string
 	SoftwareVersion string
+	// BackchannelTokenDeliveryMode is OpenID CIBA poll|ping|push (empty defaults to poll when CIBA is enabled).
+	BackchannelTokenDeliveryMode string
+	// BackchannelUserCode enables the optional user_code parameter on CIBA requests.
+	BackchannelUserCode bool
 }
 
 // UsesJWTAccessTokens reports whether the client should receive RFC 9068 JWT access tokens.
@@ -284,6 +288,7 @@ type TokenRequest struct {
 	RedirectURI  string
 	RefreshToken string
 	DeviceCode   string
+	AuthReqID    string // OpenID CIBA auth_req_id
 	Scope        Scope
 	ClientID     string
 	ClientSecret string

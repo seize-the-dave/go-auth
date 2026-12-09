@@ -13,7 +13,7 @@ Use this when you need to deploy an AS/OP that clients and resource servers can 
 | Area | Support |
 |------|---------|
 | Grants | Authorization code, client credentials, refresh token, device code (RFC 8628), JWT/SAML bearer (RFC 7521–7523), token exchange (RFC 8693) |
-| OpenID Connect | ID Tokens, UserInfo, Discovery (`.well-known/openid-configuration`) |
+| OpenID Connect | ID Tokens, UserInfo, Discovery (`.well-known/openid-configuration`), CIBA poll mode |
 | Discovery | RFC 8414 AS metadata, RFC 9728 protected resource metadata, JWKS (`/.well-known/jwks.json`) |
 | Tokens | Opaque or JWT access tokens (RFC 9068), refresh rotation, revocation (RFC 7009), introspection (RFC 7662 / JWT RFC 9701) |
 | Client / app profiles | Confidential & public clients, native apps (RFC 8252), PKCE (RFC 7636), PAR (RFC 9126), JAR (RFC 9101), dynamic registration + management (RFC 7591 / 7592) |
@@ -112,6 +112,8 @@ Each entry in the `clients` array of the clients JSON file:
 | `access_token_audiences` | JWT `aud` when format is `jwt` (defaults to the AS issuer) |
 | `resources` | Optional allow-list of resource indicators ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707.html)); empty allows any absolute URI |
 | `required_amr` | Optional [RFC 8176](https://www.rfc-editor.org/rfc/rfc8176.html) `amr` values that authentication must include |
+| `backchannel_token_delivery_mode` | CIBA delivery mode; only `poll` is supported |
+| `backchannel_user_code` | Optional; enables CIBA `user_code` parameter when true |
 
 Keep secrets out of source control; the example file is for demos only.
 
@@ -133,6 +135,8 @@ Keep secrets out of source control; the example file is for demos only.
 | `GET`/`POST` | `/userinfo` | OIDC UserInfo |
 | `POST` | `/device_authorization` | Device authorization (RFC 8628) |
 | `GET`/`POST` | `/device` | Device user verification |
+| `POST` | `/bc_authorize` | CIBA backchannel authentication |
+| `GET`/`POST` | `/ciba` | CIBA demo user approval |
 | `GET` | `/.well-known/openid-configuration` | OIDC Discovery |
 | `GET` | `/.well-known/oauth-authorization-server` | RFC 8414 metadata |
 | `GET` | `/.well-known/oauth-protected-resource` | RFC 9728 resource metadata |
@@ -159,6 +163,12 @@ Resource servers can validate Bearer tokens and emit RFC 6750 / step-up challeng
 1. Device: `POST /device_authorization` with `client_id` (e.g. `tv-device`).
 2. User opens `verification_uri` / `verification_uri_complete` and approves at `/device`.
 3. Device polls `POST /token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code`.
+
+### CIBA (poll mode)
+
+1. Client: `POST /bc_authorize` with client auth, `scope=openid`, and `login_hint` (demo client `ciba-client`).
+2. User approves at `/ciba` with the returned `auth_req_id` (demo consumption-device stand-in).
+3. Client polls `POST /token` with `grant_type=urn:openid:params:grant-type:ciba` and `auth_req_id` until tokens (including `id_token`) are issued.
 
 ### Dynamic client registration (RFC 7591 / RFC 7592)
 

@@ -16,7 +16,7 @@ Use this when you need to deploy an AS/OP that clients and resource servers can 
 | OpenID Connect | ID Tokens, UserInfo, Discovery (`.well-known/openid-configuration`) |
 | Discovery | RFC 8414 AS metadata, RFC 9728 protected resource metadata, JWKS (`/.well-known/jwks.json`) |
 | Tokens | Opaque or JWT access tokens (RFC 9068), refresh rotation, revocation (RFC 7009), introspection (RFC 7662 / JWT RFC 9701) |
-| Client / app profiles | Confidential & public clients, native apps (RFC 8252), PKCE (RFC 7636), PAR (RFC 9126), JAR (RFC 9101) |
+| Client / app profiles | Confidential & public clients, native apps (RFC 8252), PKCE (RFC 7636), PAR (RFC 9126), JAR (RFC 9101), dynamic registration (RFC 7591) |
 | Sender constraint | DPoP (RFC 9449), mTLS certificate-bound tokens (RFC 8705) |
 | Step-up | ACR / `max_age` (RFC 9470), `amr` (RFC 8176) |
 | Security BCP | Aligned with RFC 9700 where implemented (no implicit or password grants) |
@@ -82,6 +82,8 @@ The Compose service publishes port `8080`, sets `-issuer http://127.0.0.1:8080`,
 | `-issuer` | — | `http://localhost:8080` | AS/OP issuer (RFC 8414 / OIDC). Production must be `https`, no query or fragment |
 | `-clients-file` | `GO_AUTH_CLIENTS_FILE` | `configs/clients.example.json` | OAuth client registry |
 | `-keys-file` | `GO_AUTH_KEYS_FILE` | `configs/keys.example.json` | Signing keys (JWKS) |
+| `-registration-open` | `GO_AUTH_REGISTRATION_OPEN` | `true` | Allow RFC 7591 open registration (no initial access token) |
+| `-registration-initial-access-token` | `GO_AUTH_REGISTRATION_INITIAL_ACCESS_TOKEN` | empty | Bearer initial access token required when open registration is disabled |
 
 Example:
 
@@ -124,6 +126,7 @@ Keep secrets out of source control; the example file is for demos only.
 | `GET`/`POST` | `/authorize` | Authorization endpoint |
 | `POST` | `/token` | Token endpoint |
 | `POST` | `/par` | Pushed authorization requests (RFC 9126) |
+| `POST` | `/register` | Dynamic client registration (RFC 7591) |
 | `POST` | `/revoke` | Token revocation (RFC 7009) |
 | `POST` | `/introspect` | Token introspection (RFC 7662; JWT responses via `Accept: application/token-introspection+jwt`) |
 | `GET`/`POST` | `/userinfo` | OIDC UserInfo |
@@ -156,6 +159,10 @@ Resource servers can validate Bearer tokens and emit RFC 6750 / step-up challeng
 2. User opens `verification_uri` / `verification_uri_complete` and approves at `/device`.
 3. Device polls `POST /token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code`.
 
+### Dynamic client registration (RFC 7591)
+
+`POST /register` with JSON metadata (`redirect_uris`, `scope`, optional `grant_types` / `token_endpoint_auth_method`). The response is `201` with `client_id`, optional `client_secret`, and `registration_access_token`. Metadata advertises `registration_endpoint`.
+
 ### Step-up (RFC 9470)
 
 Pass `acr_values` and/or `max_age` on authorize. Successful ID Tokens / JWT access tokens / introspection include `acr` and `auth_time`. If requirements cannot be met, `/authorize` redirects with `error=unmet_authentication_requirements`. Resource servers can challenge with `pkg/oauth2/bearer.StepUpChallenge`.
@@ -168,7 +175,7 @@ Before exposing an instance beyond local demos:
 
 1. **TLS** — Terminate HTTPS at the edge. Do not expose `/token`, `/revoke`, or `/introspect` over cleartext.
 2. **Issuer** — Set `-issuer` to your public `https` URL (no query or fragment). Metadata and `iss` must match what clients expect.
-3. **Clients** — Register only HTTPS redirects (except loopback for native/dev). Prefer S256 PKCE; native/web `application_type` requires it.
+3. **Clients** — Register only HTTPS redirects (except loopback for native/dev). Prefer S256 PKCE; native/web `application_type` requires it. Disable open DCR (`-registration-open=false`) and require an initial access token outside local demos.
 4. **Secrets & keys** — Do not commit real client secrets or private keys. Rotate signing keys via the key set and keep the full set at `jwks_uri` during grace periods.
 5. **Storage** — Replace in-memory code/token/device/PAR stores with durable implementations of the `oauth2` store interfaces.
 6. **Login & consent** — Replace `memory.FixedAuthenticator` with a real authenticator; return RFC 8176 `amr` values when applicable.

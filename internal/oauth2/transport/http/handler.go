@@ -22,10 +22,11 @@ const maxBodyBytes = 1 << 20
 
 // Server wires OAuth HTTP handlers.
 type Server struct {
-	Authorize *service.AuthorizeService
-	Token     *service.TokenService
-	Device    *service.DeviceService
-	PAR       *service.PARService
+	Authorize    *service.AuthorizeService
+	Token        *service.TokenService
+	Device       *service.DeviceService
+	PAR          *service.PARService
+	Registration *service.RegistrationService
 	// Keys holds AS signing keys for JWKS publication (RFC 7517). Optional.
 	Keys *jwa.KeySet
 	// Issuer is the canonical authorization server URL (RFC 8414). When empty, derived per request.
@@ -60,6 +61,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /device", s.wrap(s.handleDeviceVerification))
 	mux.Handle("POST /device", s.wrap(s.handleDeviceVerification))
 	mux.Handle("POST /par", s.wrap(s.handlePAR))
+	mux.Handle("POST /register", s.wrap(s.handleRegister))
 	mux.Handle("GET /userinfo", s.wrap(s.handleUserInfo))
 	mux.Handle("POST /userinfo", s.wrap(s.handleUserInfo))
 	mux.Handle("GET /.well-known/openid-configuration", s.wrap(s.handleOpenIDConfiguration))

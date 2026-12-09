@@ -55,6 +55,8 @@ func (e *Error) HTTPStatus() int {
 		return http.StatusBadRequest
 	case ErrInvalidRequest, ErrUnsupportedResponseType:
 		return http.StatusBadRequest
+	case ErrInvalidRedirectURI, ErrInvalidClientMetadata, ErrInvalidSoftwareStatement, ErrUnapprovedSoftwareStatement:
+		return http.StatusBadRequest
 	case ErrAccessDenied, ErrAuthorizationPending, ErrSlowDown, ErrExpiredToken, ErrUnmetAuthenticationRequirements:
 		return http.StatusBadRequest
 	case ErrTemporarilyUnavailable:

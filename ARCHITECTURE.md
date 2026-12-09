@@ -62,6 +62,7 @@ OAuth 2.0 authorization server implementing [RFC 6749](https://www.rfc-editor.or
 | RFC 8693 Token Exchange | `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`; validate `subject_token`/`actor_token`; `resource`/`audience`/`scope`; response `issued_token_type`; JWT `act` claim |
 | OpenID Connect Core 1.0 | `openid` scope → ID Token on code exchange (`iss`/`sub`/`aud`/`exp`/`iat`/`auth_time`/`nonce`/`amr`/`acr`); `GET/POST /userinfo` |
 | OpenID Connect Discovery 1.0 | `GET /.well-known/openid-configuration`; OP metadata overlaps RFC 8414 fields (`grant_types_supported`, revoke/introspect/PAR, PKCE, JAR) |
+| OpenID Connect CIBA | `POST /bc_authorize` + poll `grant_type=urn:openid:params:grant-type:ciba`; demo approval at `/ciba`; metadata `backchannel_authentication_endpoint` |
 | RFC 8176 Authentication Method Reference | `amr` on ID Tokens from `ResourceOwnerAuthenticator`; registry helpers in `internal/oauth2/amr.go`; optional client `required_amr` policy |
 | RFC 10070 Assertion aud | Client-auth JWT `aud` must be sole AS issuer; grants may use issuer or token endpoint; `typ=client-authentication+jwt` accepted (missing typ allowed) |
 | RFC 8252 OAuth for Native Apps | `application_type=native` (public); private-use / loopback / claimed-HTTPS redirect registration; loopback any-port match; PKCE + S256 required |

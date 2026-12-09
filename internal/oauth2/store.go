@@ -55,6 +55,16 @@ type DeviceStore interface {
 	ConsumeDevice(ctx context.Context, deviceCodePlain string) error
 }
 
+// CIBAStore stores OpenID CIBA backchannel authentication requests.
+type CIBAStore interface {
+	SaveAuthReq(ctx context.Context, authReqIDPlain string, rec *CIBAAuthenticationRequest) error
+	GetByAuthReqID(ctx context.Context, authReqIDPlain string) (*CIBAAuthenticationRequest, error)
+	ApproveAuthReq(ctx context.Context, authReqIDPlain, resourceOwner string, amr []string, acr string, authTime time.Time) error
+	DenyAuthReq(ctx context.Context, authReqIDPlain string) error
+	RecordPoll(ctx context.Context, authReqIDPlain string, now time.Time) (pollInterval time.Duration, tooFast bool, err error)
+	ConsumeAuthReq(ctx context.Context, authReqIDPlain string) error
+}
+
 // TokenGenerator issues opaque random tokens.
 type TokenGenerator interface {
 	AuthorizationCode() (string, error)

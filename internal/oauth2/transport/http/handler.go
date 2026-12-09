@@ -25,6 +25,7 @@ type Server struct {
 	Authorize    *service.AuthorizeService
 	Token        *service.TokenService
 	Device       *service.DeviceService
+	CIBA         *service.CIBAService
 	PAR          *service.PARService
 	Registration *service.RegistrationService
 	// Keys holds AS signing keys for JWKS publication (RFC 7517). Optional.
@@ -60,6 +61,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /device_authorization", s.wrap(s.handleDeviceAuthorization))
 	mux.Handle("GET /device", s.wrap(s.handleDeviceVerification))
 	mux.Handle("POST /device", s.wrap(s.handleDeviceVerification))
+	mux.Handle("POST /bc_authorize", s.wrap(s.handleBackchannelAuthentication))
+	mux.Handle("GET /ciba", s.wrap(s.handleCIBAVerification))
+	mux.Handle("POST /ciba", s.wrap(s.handleCIBAVerification))
 	mux.Handle("POST /par", s.wrap(s.handlePAR))
 	mux.Handle("POST /register", s.wrap(s.handleRegister))
 	mux.Handle("GET /register/{client_id}", s.wrap(s.handleRegisterClient))
@@ -171,6 +175,7 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		ClientSecret:        params.Get("client_secret"),
 		CodeVerifier:        params.Get("code_verifier"),
 		DeviceCode:          params.Get("device_code"),
+		AuthReqID:           params.Get("auth_req_id"),
 		Resources:           params["resource"],
 		ClientAssertion:     params.Get("client_assertion"),
 		ClientAssertionType: params.Get("client_assertion_type"),

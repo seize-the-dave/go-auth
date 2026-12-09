@@ -15,6 +15,9 @@ type AuthorizationServerMetadata struct {
 	RevocationEndpoint                         string   `json:"revocation_endpoint,omitempty"`
 	IntrospectionEndpoint                      string   `json:"introspection_endpoint,omitempty"`
 	DeviceAuthorizationEndpoint                string   `json:"device_authorization_endpoint,omitempty"`
+	BackchannelAuthenticationEndpoint          string   `json:"backchannel_authentication_endpoint,omitempty"`
+	BackchannelTokenDeliveryModesSupported     []string `json:"backchannel_token_delivery_modes_supported,omitempty"`
+	BackchannelUserCodeParameterSupported      bool     `json:"backchannel_user_code_parameter_supported,omitempty"`
 	PushedAuthorizationRequestEndpoint         string   `json:"pushed_authorization_request_endpoint,omitempty"`
 	RegistrationEndpoint                       string   `json:"registration_endpoint,omitempty"`
 	RequestObjectSigningAlgValuesSupported     []string `json:"request_object_signing_alg_values_supported,omitempty"`
@@ -64,8 +67,13 @@ func BuildAuthorizationServerMetadata(issuer string) AuthorizationServerMetadata
 		RevocationEndpoint:                 base + "/revoke",
 		IntrospectionEndpoint:              base + "/introspect",
 		DeviceAuthorizationEndpoint:        base + "/device_authorization",
-		PushedAuthorizationRequestEndpoint: base + "/par",
-		RegistrationEndpoint:               base + "/register",
+		BackchannelAuthenticationEndpoint:  base + "/bc_authorize",
+		BackchannelTokenDeliveryModesSupported: []string{
+			CIBADeliveryPoll,
+		},
+		BackchannelUserCodeParameterSupported: true,
+		PushedAuthorizationRequestEndpoint:    base + "/par",
+		RegistrationEndpoint:                  base + "/register",
 		ResponseTypesSupported: []string{
 			string(ResponseTypeCode),
 		},
@@ -74,6 +82,7 @@ func BuildAuthorizationServerMetadata(issuer string) AuthorizationServerMetadata
 			string(GrantClientCredentials),
 			string(GrantRefreshToken),
 			string(GrantDeviceCode),
+			string(GrantCIBA),
 			string(GrantTypeJWTBearer),
 			string(GrantTypeSAML2Bearer),
 			string(GrantTypeTokenExchange),
@@ -123,6 +132,9 @@ type OpenIDProviderMetadata struct {
 	RevocationEndpoint                         string   `json:"revocation_endpoint,omitempty"`
 	IntrospectionEndpoint                      string   `json:"introspection_endpoint,omitempty"`
 	DeviceAuthorizationEndpoint                string   `json:"device_authorization_endpoint,omitempty"`
+	BackchannelAuthenticationEndpoint          string   `json:"backchannel_authentication_endpoint,omitempty"`
+	BackchannelTokenDeliveryModesSupported     []string `json:"backchannel_token_delivery_modes_supported,omitempty"`
+	BackchannelUserCodeParameterSupported      bool     `json:"backchannel_user_code_parameter_supported,omitempty"`
 	PushedAuthorizationRequestEndpoint         string   `json:"pushed_authorization_request_endpoint,omitempty"`
 	RegistrationEndpoint                       string   `json:"registration_endpoint,omitempty"`
 	ResponseTypesSupported                     []string `json:"response_types_supported"`
@@ -164,6 +176,9 @@ func BuildOpenIDProviderMetadata(issuer string, idTokenAlgs []string) OpenIDProv
 		RevocationEndpoint:                         as.RevocationEndpoint,
 		IntrospectionEndpoint:                      as.IntrospectionEndpoint,
 		DeviceAuthorizationEndpoint:                as.DeviceAuthorizationEndpoint,
+		BackchannelAuthenticationEndpoint:          as.BackchannelAuthenticationEndpoint,
+		BackchannelTokenDeliveryModesSupported:     as.BackchannelTokenDeliveryModesSupported,
+		BackchannelUserCodeParameterSupported:      as.BackchannelUserCodeParameterSupported,
 		PushedAuthorizationRequestEndpoint:         as.PushedAuthorizationRequestEndpoint,
 		RegistrationEndpoint:                       as.RegistrationEndpoint,
 		ResponseTypesSupported:                     as.ResponseTypesSupported,

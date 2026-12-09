@@ -9,6 +9,8 @@ type ServerConfig struct {
 	RefreshTokenTTL      time.Duration
 	DeviceCodeTTL        time.Duration
 	DevicePollInterval   time.Duration
+	CIBAAuthReqTTL       time.Duration
+	CIBAPollInterval     time.Duration
 	PARTTL               time.Duration
 	IDTokenTTL           time.Duration
 }
@@ -21,6 +23,8 @@ func DefaultConfig() ServerConfig {
 		RefreshTokenTTL:      24 * time.Hour * 30,
 		DeviceCodeTTL:        30 * time.Minute,
 		DevicePollInterval:   5 * time.Second,
+		CIBAAuthReqTTL:       10 * time.Minute,
+		CIBAPollInterval:     5 * time.Second,
 		PARTTL:               90 * time.Second,
 		IDTokenTTL:           time.Hour,
 	}

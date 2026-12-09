@@ -39,6 +39,8 @@ type ClientEntry struct {
 	TLSCertificateBoundAccessTokens bool     `json:"tls_client_certificate_bound_access_tokens,omitempty"`
 	AuthorizationDetailTypes        []string `json:"authorization_details_types,omitempty"`
 	RequiredAMR                     []string `json:"required_amr,omitempty"`
+	BackchannelTokenDeliveryMode    string   `json:"backchannel_token_delivery_mode,omitempty"` // poll | ping | push
+	BackchannelUserCode             bool     `json:"backchannel_user_code,omitempty"`
 }
 
 // LoadClientStore reads a JSON clients file into an in-memory ClientStore.
@@ -124,6 +126,10 @@ func (e *ClientEntry) toClient() (*oauth2.Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	deliveryMode, err := parseCIBADeliveryMode(e.BackchannelTokenDeliveryMode, grants)
+	if err != nil {
+		return nil, err
+	}
 	return &oauth2.Client{
 		ID:                              e.ClientID,
 		SecretHash:                      secretHash,
@@ -145,7 +151,28 @@ func (e *ClientEntry) toClient() (*oauth2.Client, error) {
 		TLSCertificateBoundAccessTokens: e.TLSCertificateBoundAccessTokens,
 		AuthorizationDetailTypes:        append([]string(nil), e.AuthorizationDetailTypes...),
 		RequiredAMR:                     oauth2.NormalizeAMR(e.RequiredAMR),
+		BackchannelTokenDeliveryMode:    deliveryMode,
+		BackchannelUserCode:             e.BackchannelUserCode,
 	}, nil
+}
+
+func parseCIBADeliveryMode(raw string, grants grantList) (string, error) {
+	mode := strings.TrimSpace(raw)
+	hasCIBA := grants.has(oauth2.GrantCIBA)
+	if mode == "" {
+		if hasCIBA {
+			return oauth2.CIBADeliveryPoll, nil
+		}
+		return "", nil
+	}
+	switch mode {
+	case oauth2.CIBADeliveryPoll:
+		return mode, nil
+	case oauth2.CIBADeliveryPing, oauth2.CIBADeliveryPush:
+		return "", fmt.Errorf("backchannel_token_delivery_mode %q is not supported (poll only)", mode)
+	default:
+		return "", fmt.Errorf("invalid backchannel_token_delivery_mode %q", mode)
+	}
 }
 
 func parseAccessTokenFormat(s string) (oauth2.AccessTokenFormat, error) {
@@ -202,7 +229,7 @@ func parseGrantTypes(in []string) (grantList, error) {
 	for _, raw := range in {
 		gt := oauth2.GrantType(strings.TrimSpace(raw))
 		switch gt {
-		case oauth2.GrantAuthorizationCode, oauth2.GrantClientCredentials, oauth2.GrantRefreshToken, oauth2.GrantDeviceCode, oauth2.GrantTypeJWTBearer, oauth2.GrantTypeSAML2Bearer, oauth2.GrantTypeTokenExchange:
+		case oauth2.GrantAuthorizationCode, oauth2.GrantClientCredentials, oauth2.GrantRefreshToken, oauth2.GrantDeviceCode, oauth2.GrantCIBA, oauth2.GrantTypeJWTBearer, oauth2.GrantTypeSAML2Bearer, oauth2.GrantTypeTokenExchange:
 			out = append(out, gt)
 		default:
 			return nil, fmt.Errorf("unsupported grant_type %q", raw)

@@ -44,6 +44,8 @@ func (s *ClientStore) SaveClient(_ context.Context, c *oauth2.Client) error {
 	cp.AuthorizationDetailTypes = append([]string(nil), c.AuthorizationDetailTypes...)
 	cp.RequiredAMR = append([]string(nil), c.RequiredAMR...)
 	cp.Contacts = append([]string(nil), c.Contacts...)
+	cp.BackchannelTokenDeliveryMode = c.BackchannelTokenDeliveryMode
+	cp.BackchannelUserCode = c.BackchannelUserCode
 	if len(c.SecretHash) > 0 {
 		cp.SecretHash = append([]byte(nil), c.SecretHash...)
 	} else {
@@ -84,6 +86,8 @@ func (s *ClientStore) GetClient(_ context.Context, clientID string) (*oauth2.Cli
 	cp.AuthorizationDetailTypes = append([]string(nil), c.AuthorizationDetailTypes...)
 	cp.RequiredAMR = append([]string(nil), c.RequiredAMR...)
 	cp.Contacts = append([]string(nil), c.Contacts...)
+	cp.BackchannelTokenDeliveryMode = c.BackchannelTokenDeliveryMode
+	cp.BackchannelUserCode = c.BackchannelUserCode
 	if len(c.SecretHash) > 0 {
 		cp.SecretHash = append([]byte(nil), c.SecretHash...)
 	}

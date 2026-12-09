@@ -20,6 +20,7 @@ type TokenService struct {
 	Clients    oauth2.ClientStore
 	Codes      oauth2.CodeStore
 	Devices    oauth2.DeviceStore
+	CIBA       oauth2.CIBAStore
 	Tokens     oauth2.TokenStore
 	Generator  oauth2.TokenGenerator
 	Clock      oauth2.Clock
@@ -54,6 +55,8 @@ func (s *TokenService) Token(ctx context.Context, req oauth2.TokenRequest, basic
 		return s.refreshToken(ctx, span, req, basicClientID, basicClientSecret)
 	case oauth2.GrantDeviceCode:
 		return s.deviceCode(ctx, span, req, basicClientID, basicClientSecret)
+	case oauth2.GrantCIBA:
+		return s.cibaGrant(ctx, span, req, basicClientID, basicClientSecret)
 	case oauth2.GrantTypeJWTBearer, oauth2.GrantTypeSAML2Bearer:
 		return s.assertionGrant(ctx, span, req, basicClientID, basicClientSecret)
 	case oauth2.GrantTypeTokenExchange:
@@ -574,6 +577,99 @@ func (s *TokenService) deviceCode(ctx context.Context, span telemetry.Span, req 
 	}
 	_ = s.Devices.ConsumeDevice(ctx, req.DeviceCode)
 	s.recordTokenMetric(ctx, string(oauth2.GrantDeviceCode), true)
+	span.SetAttributes(attribute.String("client_id", client.ID))
+	span.SetStatus(codes.Ok, "")
+	return resp, nil
+}
+
+func (s *TokenService) cibaGrant(ctx context.Context, span telemetry.Span, req oauth2.TokenRequest, basicID, basicSecret string) (*oauth2.TokenResponse, error) {
+	client, err := s.authenticateClient(ctx, req, basicID, basicSecret)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if !client.AllowsGrant(oauth2.GrantCIBA) {
+		err := oauth2.NewError(oauth2.ErrUnauthorizedClient, "grant not allowed")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if req.AuthReqID == "" {
+		err := oauth2.NewError(oauth2.ErrInvalidRequest, "auth_req_id is required")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if s.CIBA == nil {
+		err := oauth2.NewError(oauth2.ErrServerError, "CIBA store not configured")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	now := s.Clock.Now()
+	_, tooFast, err := s.CIBA.RecordPoll(ctx, req.AuthReqID, now)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if tooFast {
+		err := oauth2.NewError(oauth2.ErrSlowDown, "slow down polling")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	rec, err := s.CIBA.GetByAuthReqID(ctx, req.AuthReqID)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if rec.ClientID != client.ID {
+		err := oauth2.NewError(oauth2.ErrInvalidGrant, "auth_req_id mismatch")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if now.After(rec.ExpiresAt) || rec.Consumed {
+		err := oauth2.NewError(oauth2.ErrExpiredToken, "auth_req_id expired")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if rec.Denied {
+		err := oauth2.NewError(oauth2.ErrAccessDenied, "authorization denied")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if !rec.Approved {
+		err := oauth2.NewError(oauth2.ErrAuthorizationPending, "authorization pending")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	resources, err := resolveTokenResources(client, rec.Resources, req.Resources)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	auth := oauth2.AuthEvent{AuthTime: rec.AuthTime, ACR: rec.ACR}
+	resp, _, _, err := s.issueTokens(ctx, client, rec.Scope, rec.ResourceOwner, resources, true, req.DPoP, req.ClientCertificate, nil, "", auth)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if rec.Scope.Contains(oauth2.ScopeOpenID) {
+		idToken, errID := s.issueIDToken(client, &oauth2.AuthorizationCode{
+			ResourceOwner: rec.ResourceOwner,
+			Nonce:         rec.Nonce,
+			AuthTime:      rec.AuthTime,
+			AMR:           rec.AMR,
+			ACR:           rec.ACR,
+			Scope:         rec.Scope,
+		})
+		if errID != nil {
+			recordSpanError(span, errID)
+			return nil, errID
+		}
+		resp.IDToken = idToken
+	}
+	_ = s.CIBA.ConsumeAuthReq(ctx, req.AuthReqID)
+	s.recordTokenMetric(ctx, string(oauth2.GrantCIBA), true)
 	span.SetAttributes(attribute.String("client_id", client.ID))
 	span.SetStatus(codes.Ok, "")
 	return resp, nil

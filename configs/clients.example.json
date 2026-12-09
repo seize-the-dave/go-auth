@@ -25,6 +25,17 @@
       "scopes": ["openid", "profile"]
     },
     {
+      "client_id": "ciba-client",
+      "client_secret": "ciba-secret",
+      "type": "confidential",
+      "redirect_uris": [],
+      "grant_types": [
+        "urn:openid:params:grant-type:ciba"
+      ],
+      "scopes": ["openid", "profile"],
+      "backchannel_token_delivery_mode": "poll"
+    },
+    {
       "client_id": "native-app",
       "type": "public",
       "application_type": "native",

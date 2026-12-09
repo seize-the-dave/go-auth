@@ -16,6 +16,7 @@ type AuthorizationServerMetadata struct {
 	IntrospectionEndpoint                      string   `json:"introspection_endpoint,omitempty"`
 	DeviceAuthorizationEndpoint                string   `json:"device_authorization_endpoint,omitempty"`
 	PushedAuthorizationRequestEndpoint         string   `json:"pushed_authorization_request_endpoint,omitempty"`
+	RegistrationEndpoint                       string   `json:"registration_endpoint,omitempty"`
 	RequestObjectSigningAlgValuesSupported     []string `json:"request_object_signing_alg_values_supported,omitempty"`
 	AuthorizationDetailsTypesSupported         []string `json:"authorization_details_types_supported,omitempty"`
 	ResponseTypesSupported                     []string `json:"response_types_supported"`
@@ -64,6 +65,7 @@ func BuildAuthorizationServerMetadata(issuer string) AuthorizationServerMetadata
 		IntrospectionEndpoint:              base + "/introspect",
 		DeviceAuthorizationEndpoint:        base + "/device_authorization",
 		PushedAuthorizationRequestEndpoint: base + "/par",
+		RegistrationEndpoint:               base + "/register",
 		ResponseTypesSupported: []string{
 			string(ResponseTypeCode),
 		},
@@ -122,6 +124,7 @@ type OpenIDProviderMetadata struct {
 	IntrospectionEndpoint                      string   `json:"introspection_endpoint,omitempty"`
 	DeviceAuthorizationEndpoint                string   `json:"device_authorization_endpoint,omitempty"`
 	PushedAuthorizationRequestEndpoint         string   `json:"pushed_authorization_request_endpoint,omitempty"`
+	RegistrationEndpoint                       string   `json:"registration_endpoint,omitempty"`
 	ResponseTypesSupported                     []string `json:"response_types_supported"`
 	ResponseModesSupported                     []string `json:"response_modes_supported,omitempty"`
 	GrantTypesSupported                        []string `json:"grant_types_supported,omitempty"`
@@ -162,6 +165,7 @@ func BuildOpenIDProviderMetadata(issuer string, idTokenAlgs []string) OpenIDProv
 		IntrospectionEndpoint:                      as.IntrospectionEndpoint,
 		DeviceAuthorizationEndpoint:                as.DeviceAuthorizationEndpoint,
 		PushedAuthorizationRequestEndpoint:         as.PushedAuthorizationRequestEndpoint,
+		RegistrationEndpoint:                       as.RegistrationEndpoint,
 		ResponseTypesSupported:                     as.ResponseTypesSupported,
 		ResponseModesSupported:                     []string{"query"},
 		GrantTypesSupported:                        as.GrantTypesSupported,

@@ -8,6 +8,8 @@ import (
 // ClientStore persists OAuth clients.
 type ClientStore interface {
 	GetClient(ctx context.Context, clientID string) (*Client, error)
+	// SaveClient creates or replaces a client (RFC 7591 dynamic registration).
+	SaveClient(ctx context.Context, client *Client) error
 }
 
 // CodeStore stores authorization codes with single-use consumption.

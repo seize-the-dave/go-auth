@@ -24,9 +24,33 @@ func NewClientStore() *ClientStore {
 
 // Register adds or replaces a client.
 func (s *ClientStore) Register(c *oauth2.Client) {
+	_ = s.SaveClient(context.Background(), c)
+}
+
+// SaveClient implements oauth2.ClientStore.
+func (s *ClientStore) SaveClient(_ context.Context, c *oauth2.Client) error {
+	if c == nil || c.ID == "" {
+		return oauth2.NewError(oauth2.ErrInvalidClientMetadata, "client_id is required")
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.clients[c.ID] = c
+	cp := *c
+	cp.RedirectURIs = append([]string(nil), c.RedirectURIs...)
+	cp.GrantTypes = append([]oauth2.GrantType(nil), c.GrantTypes...)
+	cp.Scopes = append(oauth2.Scope(nil), c.Scopes...)
+	cp.AccessTokenAudiences = append([]string(nil), c.AccessTokenAudiences...)
+	cp.Resources = append([]string(nil), c.Resources...)
+	cp.TLSClientCertificateThumbprints = append([]string(nil), c.TLSClientCertificateThumbprints...)
+	cp.AuthorizationDetailTypes = append([]string(nil), c.AuthorizationDetailTypes...)
+	cp.RequiredAMR = append([]string(nil), c.RequiredAMR...)
+	if len(c.SecretHash) > 0 {
+		cp.SecretHash = append([]byte(nil), c.SecretHash...)
+	}
+	if len(c.RegistrationAccessTokenHash) > 0 {
+		cp.RegistrationAccessTokenHash = append([]byte(nil), c.RegistrationAccessTokenHash...)
+	}
+	s.clients[c.ID] = &cp
+	return nil
 }
 
 // GetClient implements oauth2.ClientStore.
@@ -41,6 +65,17 @@ func (s *ClientStore) GetClient(_ context.Context, clientID string) (*oauth2.Cli
 	cp.RedirectURIs = append([]string(nil), c.RedirectURIs...)
 	cp.GrantTypes = append([]oauth2.GrantType(nil), c.GrantTypes...)
 	cp.Scopes = append(oauth2.Scope(nil), c.Scopes...)
+	cp.AccessTokenAudiences = append([]string(nil), c.AccessTokenAudiences...)
+	cp.Resources = append([]string(nil), c.Resources...)
+	cp.TLSClientCertificateThumbprints = append([]string(nil), c.TLSClientCertificateThumbprints...)
+	cp.AuthorizationDetailTypes = append([]string(nil), c.AuthorizationDetailTypes...)
+	cp.RequiredAMR = append([]string(nil), c.RequiredAMR...)
+	if len(c.SecretHash) > 0 {
+		cp.SecretHash = append([]byte(nil), c.SecretHash...)
+	}
+	if len(c.RegistrationAccessTokenHash) > 0 {
+		cp.RegistrationAccessTokenHash = append([]byte(nil), c.RegistrationAccessTokenHash...)
+	}
 	return &cp, nil
 }
 

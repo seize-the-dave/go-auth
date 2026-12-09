@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -30,6 +32,8 @@ func main() {
 	issuer := flag.String("issuer", "http://localhost:8080", "authorization server issuer URL (RFC 8414)")
 	clientsFile := flag.String("clients-file", envOr(defaultClientsFile, "GO_AUTH_CLIENTS_FILE"), "path to JSON OAuth clients config")
 	keysFile := flag.String("keys-file", envOr(defaultKeysFile, "GO_AUTH_KEYS_FILE"), "path to JSON signing keys config (JWKS)")
+	registrationOpen := flag.Bool("registration-open", envOrBool(true, "GO_AUTH_REGISTRATION_OPEN"), "allow RFC 7591 open registration without an initial access token")
+	registrationIAT := flag.String("registration-initial-access-token", envOr("", "GO_AUTH_REGISTRATION_INITIAL_ACCESS_TOKEN"), "optional initial access token for POST /register (hashed in memory)")
 	flag.Parse()
 
 	ctx := context.Background()
@@ -123,6 +127,24 @@ func main() {
 		Issuer:     *issuer,
 		Instrument: inst,
 	}
+	regPolicy := oauth2.RegistrationPolicy{RequireInitialAccessToken: !*registrationOpen}
+	if tok := strings.TrimSpace(*registrationIAT); tok != "" {
+		regPolicy.InitialAccessTokenHashes = [][]byte{oauth2.HashToken(tok)}
+		if !*registrationOpen {
+			regPolicy.RequireInitialAccessToken = true
+		}
+	}
+	if regPolicy.RequireInitialAccessToken && len(regPolicy.InitialAccessTokenHashes) == 0 {
+		logger.Error("registration requires an initial access token; set -registration-initial-access-token or -registration-open=true")
+		os.Exit(1)
+	}
+	registrationSvc := &service.RegistrationService{
+		Clients:    clientStore,
+		Clock:      clock,
+		Issuer:     *issuer,
+		Policy:     regPolicy,
+		Instrument: inst,
+	}
 
 	normalizedIssuer, err := oauth2.NormalizeIssuer(*issuer)
 	if err != nil {
@@ -142,12 +164,13 @@ func main() {
 	}
 
 	srv := &oauthhttp.Server{
-		Authorize:  authorizeSvc,
-		Token:      tokenSvc,
-		Device:     deviceSvc,
-		PAR:        parSvc,
-		Keys:       keySet,
-		Issuer:     *issuer,
+		Authorize:    authorizeSvc,
+		Token:        tokenSvc,
+		Device:       deviceSvc,
+		PAR:          parSvc,
+		Registration: registrationSvc,
+		Keys:         keySet,
+		Issuer:       *issuer,
 		ProtectedResources: []string{
 			normalizedIssuer,
 			"https://api.example.com",
@@ -189,4 +212,16 @@ func envOr(defaultVal, key string) string {
 		return v
 	}
 	return defaultVal
+}
+
+func envOrBool(defaultVal bool, key string) bool {
+	v := os.Getenv(key)
+	if v == "" {
+		return defaultVal
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return defaultVal
+	}
+	return b
 }

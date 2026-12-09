@@ -38,6 +38,9 @@ func TestBuildAuthorizationServerMetadata(t *testing.T) {
 	if m.IntrospectionEndpoint != "https://as.example.com/introspect" {
 		t.Fatalf("introspect %q", m.IntrospectionEndpoint)
 	}
+	if m.RegistrationEndpoint != "https://as.example.com/register" {
+		t.Fatalf("registration %q", m.RegistrationEndpoint)
+	}
 	if m.JWKSURI != "https://as.example.com/.well-known/jwks.json" {
 		t.Fatalf("jwks_uri %q", m.JWKSURI)
 	}

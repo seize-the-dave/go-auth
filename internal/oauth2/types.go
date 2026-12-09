@@ -88,8 +88,20 @@ type Client struct {
 	// RequiredAMR lists RFC 8176 amr values that authentication must satisfy (all required).
 	// Empty disables the policy check.
 	RequiredAMR []string
-	// RegistrationAccessTokenHash stores the RFC 7591 registration_access_token digest (for RFC 7592).
+	// RegistrationAccessTokenHash stores the RFC 7591 registration_access_token digest (RFC 7592).
 	RegistrationAccessTokenHash []byte
+	// ClientIDIssuedAt is set for dynamically registered clients (RFC 7591 client_id_issued_at).
+	ClientIDIssuedAt time.Time
+	// Display / registration metadata retained for RFC 7592 read/update responses.
+	ClientName      string
+	ClientURI       string
+	LogoURI         string
+	Contacts        []string
+	TosURI          string
+	PolicyURI       string
+	JWKSURI         string
+	SoftwareID      string
+	SoftwareVersion string
 }
 
 // UsesJWTAccessTokens reports whether the client should receive RFC 9068 JWT access tokens.

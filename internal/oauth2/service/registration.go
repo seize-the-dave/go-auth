@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strings"
+	"time"
 
 	"go-auth/internal/oauth2"
 	"go-auth/internal/telemetry"
@@ -11,9 +12,10 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
-// RegistrationService handles RFC 7591 dynamic client registration.
+// RegistrationService handles RFC 7591 registration and RFC 7592 management.
 type RegistrationService struct {
 	Clients    oauth2.ClientStore
+	Tokens     oauth2.TokenStore // optional; used to revoke grants on DELETE
 	Clock      oauth2.Clock
 	Issuer     string
 	Policy     oauth2.RegistrationPolicy
@@ -38,7 +40,7 @@ func (s *RegistrationService) Register(ctx context.Context, req oauth2.Registrat
 		return nil, err
 	}
 
-	client, plainSecret, err := buildRegisteredClient(req)
+	client, plainSecret, err := buildRegisteredClient(req, "", s.Clock.Now())
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -57,39 +59,169 @@ func (s *RegistrationService) Register(ctx context.Context, req oauth2.Registrat
 		return nil, err
 	}
 
-	issuedAt := s.Clock.Now().Unix()
-	resp := &oauth2.RegistrationResponse{
-		ClientID:                client.ID,
-		ClientSecret:            plainSecret,
-		ClientIDIssuedAt:        issuedAt,
-		ClientSecretExpiresAt:   0, // does not expire
-		RegistrationAccessToken: regToken,
-		RegistrationClientURI:   registrationClientURI(s.Issuer, client.ID),
-		RedirectURIs:            append([]string(nil), client.RedirectURIs...),
-		TokenEndpointAuthMethod: effectiveAuthMethod(client),
-		GrantTypes:              grantTypesToStrings(client.GrantTypes),
-		ResponseTypes:           []string{string(oauth2.ResponseTypeCode)},
-		ClientName:              strings.TrimSpace(req.ClientName),
-		ClientURI:               strings.TrimSpace(req.ClientURI),
-		LogoURI:                 strings.TrimSpace(req.LogoURI),
-		Scope:                   client.Scopes.String(),
-		Contacts:                append([]string(nil), req.Contacts...),
-		TosURI:                  strings.TrimSpace(req.TosURI),
-		PolicyURI:               strings.TrimSpace(req.PolicyURI),
-		JWKSURI:                 strings.TrimSpace(req.JWKSURI),
-		SoftwareID:              strings.TrimSpace(req.SoftwareID),
-		SoftwareVersion:         strings.TrimSpace(req.SoftwareVersion),
-	}
-	if client.ApplicationType != "" {
-		resp.ApplicationType = string(client.ApplicationType)
-	}
-
+	resp := registrationResponseFromClient(client, plainSecret, regToken, s.Issuer)
 	span.SetAttributes(attribute.String("oauth.client_id", client.ID))
 	span.SetStatus(codes.Ok, "")
 	return resp, nil
 }
 
-func buildRegisteredClient(req oauth2.RegistrationRequest) (*oauth2.Client, string, error) {
+// Read returns the current client configuration (RFC 7592 §2.1).
+// Rotates the registration access token so the response can include a usable Bearer credential.
+func (s *RegistrationService) Read(ctx context.Context, clientID, bearerToken string) (*oauth2.RegistrationResponse, error) {
+	tr := s.tracer()
+	ctx, span := tr.Start(ctx, "RegistrationService.Read")
+	defer span.End()
+
+	client, err := s.authenticateRegistrationAccess(ctx, clientID, bearerToken)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	regToken, err := rotateRegistrationAccessToken(client)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if err := s.Clients.SaveClient(ctx, client); err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	// Do not re-issue client_secret on read; client already holds it.
+	resp := registrationResponseFromClient(client, "", regToken, s.Issuer)
+	span.SetAttributes(attribute.String("oauth.client_id", client.ID))
+	span.SetStatus(codes.Ok, "")
+	return resp, nil
+}
+
+// Update replaces client metadata (RFC 7592 §2.2) and rotates credentials.
+func (s *RegistrationService) Update(ctx context.Context, clientID string, req oauth2.RegistrationUpdateRequest, bearerToken string) (*oauth2.RegistrationResponse, error) {
+	tr := s.tracer()
+	ctx, span := tr.Start(ctx, "RegistrationService.Update")
+	defer span.End()
+
+	existing, err := s.authenticateRegistrationAccess(ctx, clientID, bearerToken)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	if strings.TrimSpace(req.ClientID) == "" {
+		err := oauth2.NewError(oauth2.ErrInvalidClientMetadata, "client_id is required")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if req.ClientID != clientID {
+		err := oauth2.NewError(oauth2.ErrInvalidClientMetadata, "client_id must match path")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if req.ClientSecret != "" && !oauth2.SecretEqual(req.ClientSecret, existing.SecretHash) {
+		err := oauth2.NewError(oauth2.ErrInvalidClientMetadata, "client_secret does not match")
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if strings.TrimSpace(req.SoftwareStatement) != "" {
+		err := oauth2.NewError(oauth2.ErrInvalidSoftwareStatement, "software_statement is not supported")
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	issuedAt := existing.ClientIDIssuedAt
+	if issuedAt.IsZero() {
+		issuedAt = s.Clock.Now()
+	}
+	updated, plainSecret, err := buildRegisteredClient(req.RegistrationRequest, clientID, issuedAt)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	preserveStaticClientFields(updated, existing)
+
+	regToken, err := rotateRegistrationAccessToken(updated)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+	if err := s.Clients.SaveClient(ctx, updated); err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	resp := registrationResponseFromClient(updated, plainSecret, regToken, s.Issuer)
+	span.SetAttributes(attribute.String("oauth.client_id", updated.ID))
+	span.SetStatus(codes.Ok, "")
+	return resp, nil
+}
+
+// Delete deprovisions a dynamically registered client (RFC 7592 §2.3).
+func (s *RegistrationService) Delete(ctx context.Context, clientID, bearerToken string) error {
+	tr := s.tracer()
+	ctx, span := tr.Start(ctx, "RegistrationService.Delete")
+	defer span.End()
+
+	if _, err := s.authenticateRegistrationAccess(ctx, clientID, bearerToken); err != nil {
+		recordSpanError(span, err)
+		return err
+	}
+	if s.Tokens != nil {
+		if err := s.Tokens.RevokeClientTokens(ctx, clientID); err != nil {
+			recordSpanError(span, err)
+			return err
+		}
+	}
+	if err := s.Clients.DeleteClient(ctx, clientID); err != nil {
+		recordSpanError(span, err)
+		return err
+	}
+	span.SetAttributes(attribute.String("oauth.client_id", clientID))
+	span.SetStatus(codes.Ok, "")
+	return nil
+}
+
+func (s *RegistrationService) authenticateRegistrationAccess(ctx context.Context, clientID, bearerToken string) (*oauth2.Client, error) {
+	if bearerToken == "" {
+		return nil, oauth2.NewError(oauth2.ErrInvalidToken, "registration access token required")
+	}
+	client, err := s.Clients.GetClient(ctx, clientID)
+	if err != nil {
+		// RFC 7592: unknown client → 401.
+		return nil, oauth2.NewError(oauth2.ErrInvalidToken, "invalid registration access token")
+	}
+	if len(client.RegistrationAccessTokenHash) == 0 || !oauth2.SecretEqual(bearerToken, client.RegistrationAccessTokenHash) {
+		return nil, oauth2.NewError(oauth2.ErrInvalidToken, "invalid registration access token")
+	}
+	return client, nil
+}
+
+func rotateRegistrationAccessToken(client *oauth2.Client) (string, error) {
+	regToken, err := oauth2.SecureRandomString(128)
+	if err != nil {
+		return "", oauth2.NewError(oauth2.ErrServerError, "failed to issue registration access token")
+	}
+	client.RegistrationAccessTokenHash = oauth2.HashToken(regToken)
+	return regToken, nil
+}
+
+func preserveStaticClientFields(dst, src *oauth2.Client) {
+	dst.AccessTokenFormat = src.AccessTokenFormat
+	dst.AccessTokenAudiences = append([]string(nil), src.AccessTokenAudiences...)
+	dst.Resources = append([]string(nil), src.Resources...)
+	dst.AuthorizationDetailTypes = append([]string(nil), src.AuthorizationDetailTypes...)
+	dst.RequiredAMR = append([]string(nil), src.RequiredAMR...)
+	dst.JWKS = src.JWKS
+	dst.RequestObjectSigningAlgs = append([]string(nil), src.RequestObjectSigningAlgs...)
+	dst.TLSClientAuthSubjectDN = src.TLSClientAuthSubjectDN
+	dst.TLSClientAuthSANDNS = src.TLSClientAuthSANDNS
+	dst.TLSClientAuthSANURI = src.TLSClientAuthSANURI
+	dst.TLSClientAuthSANIP = src.TLSClientAuthSANIP
+	dst.TLSClientAuthSANEmail = src.TLSClientAuthSANEmail
+	dst.TLSClientCertificateThumbprints = append([]string(nil), src.TLSClientCertificateThumbprints...)
+	dst.TLSCertificateBoundAccessTokens = src.TLSCertificateBoundAccessTokens
+}
+
+func buildRegisteredClient(req oauth2.RegistrationRequest, existingID string, issuedAt time.Time) (*oauth2.Client, string, error) {
 	appType, err := parseRegistrationApplicationType(req.ApplicationType)
 	if err != nil {
 		return nil, "", err
@@ -131,9 +263,12 @@ func buildRegisteredClient(req oauth2.RegistrationRequest) (*oauth2.Client, stri
 		return nil, "", oauth2.NewError(oauth2.ErrInvalidClientMetadata, "scope is required")
 	}
 
-	clientID, err := oauth2.SecureRandomString(128)
-	if err != nil {
-		return nil, "", oauth2.NewError(oauth2.ErrServerError, "failed to issue client_id")
+	clientID := existingID
+	if clientID == "" {
+		clientID, err = oauth2.SecureRandomString(128)
+		if err != nil {
+			return nil, "", oauth2.NewError(oauth2.ErrServerError, "failed to issue client_id")
+		}
 	}
 
 	var secret string
@@ -155,7 +290,55 @@ func buildRegisteredClient(req oauth2.RegistrationRequest) (*oauth2.Client, stri
 		GrantTypes:              grants,
 		Scopes:                  scope,
 		TokenEndpointAuthMethod: authMethod,
+		ClientIDIssuedAt:        issuedAt,
+		ClientName:              strings.TrimSpace(req.ClientName),
+		ClientURI:               strings.TrimSpace(req.ClientURI),
+		LogoURI:                 strings.TrimSpace(req.LogoURI),
+		Contacts:                append([]string(nil), req.Contacts...),
+		TosURI:                  strings.TrimSpace(req.TosURI),
+		PolicyURI:               strings.TrimSpace(req.PolicyURI),
+		JWKSURI:                 strings.TrimSpace(req.JWKSURI),
+		SoftwareID:              strings.TrimSpace(req.SoftwareID),
+		SoftwareVersion:         strings.TrimSpace(req.SoftwareVersion),
 	}, secret, nil
+}
+
+func registrationResponseFromClient(client *oauth2.Client, plainSecret, regToken, issuer string) *oauth2.RegistrationResponse {
+	resp := &oauth2.RegistrationResponse{
+		ClientID:                client.ID,
+		ClientSecret:            plainSecret,
+		ClientSecretExpiresAt:   0,
+		RegistrationAccessToken: regToken,
+		RegistrationClientURI:   registrationClientURI(issuer, client.ID),
+		RedirectURIs:            append([]string(nil), client.RedirectURIs...),
+		TokenEndpointAuthMethod: effectiveAuthMethod(client),
+		GrantTypes:              grantTypesToStrings(client.GrantTypes),
+		ResponseTypes:           responseTypesForGrants(client.GrantTypes),
+		ClientName:              client.ClientName,
+		ClientURI:               client.ClientURI,
+		LogoURI:                 client.LogoURI,
+		Scope:                   client.Scopes.String(),
+		Contacts:                append([]string(nil), client.Contacts...),
+		TosURI:                  client.TosURI,
+		PolicyURI:               client.PolicyURI,
+		JWKSURI:                 client.JWKSURI,
+		SoftwareID:              client.SoftwareID,
+		SoftwareVersion:         client.SoftwareVersion,
+	}
+	if !client.ClientIDIssuedAt.IsZero() {
+		resp.ClientIDIssuedAt = client.ClientIDIssuedAt.Unix()
+	}
+	if client.ApplicationType != "" {
+		resp.ApplicationType = string(client.ApplicationType)
+	}
+	return resp
+}
+
+func responseTypesForGrants(grants []oauth2.GrantType) []string {
+	if grantsHas(grants, oauth2.GrantAuthorizationCode) {
+		return []string{string(oauth2.ResponseTypeCode)}
+	}
+	return nil
 }
 
 func parseRegistrationApplicationType(s string) (oauth2.ApplicationType, error) {
@@ -210,9 +393,6 @@ func parseRegistrationGrantTypes(in []string) ([]oauth2.GrantType, error) {
 
 func validateRegistrationResponseTypes(in []string, grants []oauth2.GrantType) error {
 	if len(in) == 0 {
-		if grantsHas(grants, oauth2.GrantAuthorizationCode) {
-			return nil
-		}
 		return nil
 	}
 	for _, raw := range in {

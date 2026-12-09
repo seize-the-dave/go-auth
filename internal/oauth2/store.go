@@ -10,6 +10,8 @@ type ClientStore interface {
 	GetClient(ctx context.Context, clientID string) (*Client, error)
 	// SaveClient creates or replaces a client (RFC 7591 dynamic registration).
 	SaveClient(ctx context.Context, client *Client) error
+	// DeleteClient removes a client (RFC 7592). Missing clients are not an error.
+	DeleteClient(ctx context.Context, clientID string) error
 }
 
 // CodeStore stores authorization codes with single-use consumption.
@@ -38,6 +40,8 @@ type TokenStore interface {
 	RevokeToken(ctx context.Context, plainToken string, hint TokenTypeHint, clientID string) error
 	// IntrospectToken returns token metadata; Active is false when unknown or expired (RFC 7662).
 	IntrospectToken(ctx context.Context, plainToken string, hint TokenTypeHint, now time.Time) (IntrospectionResult, error)
+	// RevokeClientTokens invalidates all access and refresh tokens for clientID (RFC 7592 delete).
+	RevokeClientTokens(ctx context.Context, clientID string) error
 }
 
 // DeviceStore stores RFC 8628 device authorizations.
